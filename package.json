@@ -1,0 +1,26 @@
+{
+  "name": "draft-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "test-espn": "ts-node src/features/draft-tracker/_data/espn-client.ts"
+  },
+  "dependencies": {
+    "next": "15.1.7",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "axios": "1.7.9",
+    "dotenv": "16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.1",
+    "@types/react": "19.0.8",
+    "@types/react-dom": "19.0.3",
+    "typescript": "5.7.3",
+    "ts-node": "10.9.2"
+  }
+}
