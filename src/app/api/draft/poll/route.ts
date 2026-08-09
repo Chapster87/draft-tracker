@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import axios from "axios"
-import { getValidCookies } from "../../../_helpers/auth-helper"
-import { DraftState } from "../../../_data/draft-state"
+import { getValidCookies } from "../../../../helpers/auth-helper"
+import { DraftState } from "../../../../data/draft-state"
 
 export async function GET() {
   const LEAGUE_ID = process.env.LEAGUE_ID

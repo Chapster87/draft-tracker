@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import axios from "axios"
-import { getValidCookies } from "../../../_helpers/auth-helper"
+import { getValidCookies } from "../../../../helpers/auth-helper"
 
 export async function GET() {
   const LEAGUE_ID = process.env.LEAGUE_ID
@@ -32,12 +32,17 @@ export async function GET() {
     const scoringItems = data.settings?.scoringSettings?.scoringItems || []
 
     // Parse points per reception (statId 53 in ESPN API represents Receptions)
-    const receptionPointsItem = scoringItems.find((item: any) => item.statId === 53)
-    const pprValue = receptionPointsItem ? parseFloat(receptionPointsItem.points) : 0.0
+    const receptionPointsItem = scoringItems.find(
+      (item: any) => item.statId === 53
+    )
+    const pprValue = receptionPointsItem
+      ? parseFloat(receptionPointsItem.points)
+      : 0.0
 
     // Parse lineup/roster slot constraints (lineupSlotCounts)
     // Slot mappings: 0=QB, 2=RB, 4=WR, 6=TE, 16=DST, 17=K, 23=Flex, 20=Bench
-    const lineupSlotCounts = data.settings?.rosterSettings?.lineupSlotCounts || {}
+    const lineupSlotCounts =
+      data.settings?.rosterSettings?.lineupSlotCounts || {}
     const rosterSettings = {
       QB: lineupSlotCounts["0"] || 0,
       RB: lineupSlotCounts["2"] || 0,
@@ -46,7 +51,7 @@ export async function GET() {
       DST: lineupSlotCounts["16"] || 0,
       K: lineupSlotCounts["17"] || 0,
       FLEX: lineupSlotCounts["23"] || 0,
-      BENCH: lineupSlotCounts["20"] || 0
+      BENCH: lineupSlotCounts["20"] || 0,
     }
 
     // Parse other key scoring items
@@ -60,8 +65,12 @@ export async function GET() {
       isPpr: pprValue > 0,
       passingTdPoints: passingTdItem ? parseFloat(passingTdItem.points) : 4.0,
       rushingTdPoints: rushingTdItem ? parseFloat(rushingTdItem.points) : 6.0,
-      receivingTdPoints: receivingTdItem ? parseFloat(receivingTdItem.points) : 6.0,
-      interceptionPoints: interceptItem ? parseFloat(interceptItem.points) : -2.0,
+      receivingTdPoints: receivingTdItem
+        ? parseFloat(receivingTdItem.points)
+        : 6.0,
+      interceptionPoints: interceptItem
+        ? parseFloat(interceptItem.points)
+        : -2.0,
     }
 
     // Parse draft settings
@@ -76,7 +85,7 @@ export async function GET() {
       leagueName,
       scoringRules,
       rosterSettings,
-      draftSettings
+      draftSettings,
     })
   } catch (error: any) {
     console.error("Failed to fetch ESPN league settings:", error.message)

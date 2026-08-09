@@ -1,5 +1,5 @@
 import s from "./style.module.css"
-import { DraftState } from "../../_data/draft-state"
+import { DraftState } from "../../../data/draft-state"
 
 interface DraftStreamProps {
   data: DraftState

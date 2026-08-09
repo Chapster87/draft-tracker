@@ -1,4 +1,4 @@
-import { getEspnCookies } from "../src/app/_helpers/auth-helper"
+import { getEspnCookies } from "../src/helpers/auth-helper"
 
 async function runLogin() {
   console.log("\n==========================================")
@@ -15,7 +15,9 @@ async function runLogin() {
     console.log("==========================================\n")
   } catch (error: any) {
     console.error("\n❌ LOGIN FAILED:", error.message || error)
-    console.log("Please double-check your credentials in your .env file and try again.\n")
+    console.log(
+      "Please double-check your credentials in your .env file and try again.\n"
+    )
   }
 }
 

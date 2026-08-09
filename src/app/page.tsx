@@ -1,12 +1,11 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useDraftPolling } from "./_hooks/useDraftPolling"
-import { DraftDashboard } from "./_components/draft-dashboard"
-import { ScoringContainer } from "./_components/scoring-container"
-import { SessionInfo } from "./_components/session-info"
-import { RecommendationPrototype } from "./_components/RecommendationPrototype"
-import s from "./home-layout/style.module.css"
+import { useDraftPolling } from "../hooks/useDraftPolling"
+import { ScoringContainer } from "@components/draft-log-container/scoring"
+import { SessionInfo } from "@components/session-info"
+import { RecommendationPrototype } from "@components/RecommendationPrototype"
+import s from "./style.module.css"
 
 interface AuthStatus {
   status: string
@@ -16,7 +15,7 @@ interface AuthStatus {
   error?: string
 }
 
-import { DraftState } from "./_data/draft-state"
+import { DraftState } from "../data/draft-state"
 
 interface DraftData extends DraftState {
   scoringRules?: Record<string, number>

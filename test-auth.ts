@@ -1,4 +1,4 @@
-import { getEspnCookies } from "./src/app/_helpers/auth-helper"
+import { getEspnCookies } from "./src/helpers/auth-helper"
 
 async function main() {
   try {

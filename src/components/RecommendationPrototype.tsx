@@ -10,7 +10,7 @@ import {
   getLikelyLastAvailablePick,
   getStrategyWeight,
   getRosterPositions,
-} from "../_data/recommendation-engine"
+} from "../data/recommendation-engine"
 
 export function RecommendationPrototype() {
   // --- Persistent & In-Memory State ---

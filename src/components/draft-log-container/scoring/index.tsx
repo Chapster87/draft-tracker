@@ -1,9 +1,9 @@
 import { useState } from "react"
 import s from "./style.module.css"
-import { DraftStream } from "../draft-stream"
-import { ScoringInfo } from "../scoring-info"
-import { DraftLog } from "../draft-log-container"
-import { DraftState } from "../../_data/draft-state"
+import { DraftStream } from "../stream"
+import { ScoringInfo } from "./scoring-info"
+import { DraftLog } from ".."
+import { DraftState } from "../../../data/draft-state"
 
 interface ScoringContainerProps {
   data: DraftState
