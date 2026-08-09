@@ -13,23 +13,19 @@ const STAT_MAP: Record<string, { name: string; group: string }> = {
   "134": { name: "Passing INTs", group: "Passing" },
   "135": { name: "Passing INTs", group: "Passing" },
   "136": { name: "Passing INTs", group: "Passing" },
-
   "24": { name: "Rushing Yards", group: "Rushing" },
   "25": { name: "Rushing TDs", group: "Rushing" },
   "38": { name: "Rushing Yards", group: "Rushing" },
   "102": { name: "Rushing TDs", group: "Rushing" },
   "124": { name: "Rushing Fumbles", group: "Rushing" },
   "125": { name: "Rushing Fumbles", group: "Rushing" },
-
   "26": { name: "Receptions", group: "Receiving" },
   "42": { name: "Receiving Yards", group: "Receiving" },
   "43": { name: "Receiving TDs", group: "Receiving" },
   "53": { name: "Receptions", group: "Receiving" },
   "103": { name: "Receiving TDs", group: "Receiving" },
-
   "19": { name: "Interceptions", group: "Team Defense" },
   "63": { name: "Defensive TDs", group: "Team Defense" },
-  "80": { name: "Fumbles", group: "Team Defense" },
   "88": { name: "Blocked Kicks", group: "Team Defense" },
   "89": { name: "Safeties", group: "Team Defense" },
   "90": { name: "Blocked Kicks", group: "Team Defense" },

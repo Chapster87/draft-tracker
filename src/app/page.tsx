@@ -16,8 +16,18 @@ interface AuthStatus {
   error?: string
 }
 
+import { DraftState } from "./_data/draft-state"
+
+interface DraftData extends DraftState {
+  scoringRules?: Record<string, number>
+}
+
 export default function Home() {
-  const { data, isLoading, error } = useDraftPolling()
+  const { data, isLoading, error } = useDraftPolling() as {
+    data: DraftData | null
+    isLoading: boolean
+    error: string | null
+  }
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
 
   useEffect(() => {
