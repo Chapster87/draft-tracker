@@ -1,0 +1,11 @@
+{
+  "strategy": "HERO_RB",
+  "isPpr": true,
+  "receptionPoints": 1,
+  "numTeams": 12,
+  "watchlist": [
+    103,
+    203
+  ],
+  "customSituations": {}
+}

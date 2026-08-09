@@ -24,13 +24,15 @@ export async function GET() {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     }
 
-    // Fetch both draft details and team names in parallel!
+    // Fetch both draft details, team names, AND scoring rules!
     const draftUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${LEAGUE_ID}?view=mDraftDetail`
     const teamsUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${LEAGUE_ID}?view=mTeam`
+    const scoringUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${LEAGUE_ID}?view=mSettings`
 
-    const [draftRes, teamsRes] = await Promise.all([
+    const [draftRes, teamsRes, scoringRes] = await Promise.all([
       axios.get(draftUrl, { headers }),
       axios.get(teamsUrl, { headers }),
+      axios.get(scoringUrl, { headers }),
     ])
 
     // 1. Map team names
@@ -38,6 +40,14 @@ export async function GET() {
     const rawTeams = teamsRes.data.teams || []
     rawTeams.forEach((t: any) => {
       teamsMap[t.id] = t.name || `Team ${t.id}`
+    })
+
+    // 2. Parse scoring rules
+    const scoringRules: Record<string, number> = {}
+    const rawScoring =
+      scoringRes.data.settings?.scoringSettings?.scoringItems || []
+    rawScoring.forEach((item: any) => {
+      scoringRules[item.statId] = item.points
     })
 
     // 2. Map picks and find current vs. recent
@@ -72,6 +82,7 @@ export async function GET() {
       currentPick,
       recentPicks,
       teams: teamsMap,
+      scoringRules,
       status: "success",
     }
   }
