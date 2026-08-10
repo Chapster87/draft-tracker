@@ -12,4 +12,19 @@ export interface DraftState {
   teams: Record<number, string>
   status: "loading" | "success" | "error"
   scoringRules?: Record<string, number>
+  /** ESPN playerId → engine-ready player details (from players_wl). */
+  players?: Record<
+    number,
+    {
+      id: number
+      name: string
+      position: "QB" | "RB" | "WR" | "TE" | "DST" | "K"
+      team: string
+      adp: number
+      projectedPoints: number
+      projectedReceptions: number
+      sosRating: number
+      tier: number
+    }
+  >
 }

@@ -5,6 +5,55 @@
   width: 100%;
 }
 
+.sourceBadgeLive,
+.sourceBadgeLoading,
+.sourceBadgeEmpty,
+.sourceBadgeError {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid;
+}
+
+.sourceBadgeLive {
+  color: #065f46;
+  background-color: #d1fae5;
+  border-color: #10b981;
+}
+
+.sourceBadgeLoading {
+  color: #1e3a8a;
+  background-color: #dbeafe;
+  border-color: #3b82f6;
+}
+
+.sourceBadgeEmpty {
+  color: #374151;
+  background-color: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.sourceBadgeError {
+  color: #991b1b;
+  background-color: #fee2e2;
+  border-color: #ef4444;
+}
+
+.playersUnavailable {
+  padding: 32px 24px;
+  border-radius: 8px;
+  border: 1px dashed #9ca3af;
+  background-color: #f9fafb;
+  color: #4b5563;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .layout {
   display: grid;
   grid-template-columns: 320px 1fr;

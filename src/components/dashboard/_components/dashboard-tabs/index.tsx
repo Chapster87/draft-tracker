@@ -8,6 +8,11 @@ const TABS: { id: DashboardTab; label: string; desc: string }[] = [
     desc: "Featured Cards + Comprehensive War Room Table",
   },
   {
+    id: "cheatSheet",
+    label: "📋 Cheat Sheet",
+    desc: "Full player pool ranked by ADP — drafted players grayed out",
+  },
+  {
     id: "optimizer",
     label: "🎯 Roster Optimizer",
     desc: "Roster gaps and positional recommendations",

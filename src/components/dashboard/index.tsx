@@ -1,11 +1,11 @@
 "use client"
 
-import { MOCK_PLAYERS } from "../../data/recommendation-engine"
 import { useDashboardState } from "./_hooks/use-dashboard-state"
 import { Sidebar } from "./_components/sidebar"
 import { DashboardTabs } from "./_components/dashboard-tabs"
 import { FeaturedRecommendations } from "./_components/featured-recommendations"
 import { WarRoomBoard } from "./_components/war-room-board"
+import { CheatSheet } from "./_components/cheat-sheet"
 import { RosterOptimizer } from "./_components/roster-optimizer"
 import { OpponentRosters } from "./_components/opponent-rosters"
 import s from "./style.module.css"
@@ -13,15 +13,49 @@ import s from "./style.module.css"
 export function Dashboard() {
   const state = useDashboardState()
 
+  const sourceBadge = (() => {
+    switch (state.playersLoadState) {
+      case "live":
+        return {
+          className: s.sourceBadgeLive,
+          text: `Live ESPN players · ${state.playerPool.length} in pool`,
+        }
+      case "loading":
+        return {
+          className: s.sourceBadgeLoading,
+          text: "Loading ESPN player pool…",
+        }
+      case "error":
+        return {
+          className: s.sourceBadgeError,
+          text: "Could not load ESPN players — check auth/session",
+        }
+      case "empty":
+      default:
+        return {
+          className: s.sourceBadgeEmpty,
+          text: "No ESPN player data found",
+        }
+    }
+  })()
+
+  const hasPlayers =
+    state.playersLoadState === "live" && state.playerPool.length > 0
+
   return (
     <div className={s.root}>
+      <div className={sourceBadge.className} role="status">
+        {sourceBadge.text}
+      </div>
       <div className={s.layout}>
         <Sidebar
           currentRound={state.currentRound}
           currentOverallPick={state.currentOverallPick}
           activeTeamId={state.activeTeamId}
           targetTeamId={state.targetTeamId}
-          isDraftComplete={state.draftedIds.length >= MOCK_PLAYERS.length}
+          isDraftComplete={
+            hasPlayers && state.draftedIds.length >= state.playerPool.length
+          }
           onAutoDraft={state.autoDraftNext}
           onReset={state.resetDraft}
           strategy={state.strategy}
@@ -48,40 +82,60 @@ export function Dashboard() {
             onTabChange={state.setActiveTab}
           />
 
-          {state.activeTab === "board" && (
-            <div className={s.board}>
-              <FeaturedRecommendations
-                recommendations={state.recommendations}
-                watchlist={state.watchlist}
-                onEditPlayer={state.handleEditPlayerClick}
-                onToggleWatchlist={state.toggleWatchlist}
-              />
-              <WarRoomBoard
-                recommendations={state.recommendations}
-                watchlist={state.watchlist}
-                onEditPlayer={state.handleEditPlayerClick}
-                onToggleWatchlist={state.toggleWatchlist}
-              />
+          {!hasPlayers ? (
+            <div className={s.playersUnavailable}>
+              {state.playersLoadState === "loading"
+                ? "Fetching live player pool from ESPN…"
+                : state.playersLoadState === "error"
+                  ? "Player data unavailable. Recommendations are paused until ESPN responds."
+                  : "No player data returned from ESPN."}
             </div>
-          )}
+          ) : (
+            <>
+              {state.activeTab === "board" && (
+                <div className={s.board}>
+                  <FeaturedRecommendations
+                    recommendations={state.recommendations}
+                    watchlist={state.watchlist}
+                    onEditPlayer={state.handleEditPlayerClick}
+                    onToggleWatchlist={state.toggleWatchlist}
+                  />
+                  <WarRoomBoard
+                    recommendations={state.recommendations}
+                    watchlist={state.watchlist}
+                    onEditPlayer={state.handleEditPlayerClick}
+                    onToggleWatchlist={state.toggleWatchlist}
+                  />
+                </div>
+              )}
 
-          {state.activeTab === "optimizer" && (
-            <RosterOptimizer
-              teamRoster={state.teamRoster}
-              recommendations={state.recommendations}
-              watchlist={state.watchlist}
-              strategy={state.strategy}
-              onEditPlayer={state.handleEditPlayerClick}
-              onToggleWatchlist={state.toggleWatchlist}
-            />
-          )}
+              {state.activeTab === "cheatSheet" && (
+                <CheatSheet
+                  players={state.playerPool}
+                  draftedIds={state.draftedIds}
+                  onEditPlayer={state.handleEditPlayerClick}
+                />
+              )}
 
-          {state.activeTab === "opponents" && (
-            <OpponentRosters
-              numTeams={state.numTeams}
-              targetTeamId={state.targetTeamId}
-              getTeamRosterList={state.getTeamRosterList}
-            />
+              {state.activeTab === "optimizer" && (
+                <RosterOptimizer
+                  teamRoster={state.teamRoster}
+                  recommendations={state.recommendations}
+                  watchlist={state.watchlist}
+                  strategy={state.strategy}
+                  onEditPlayer={state.handleEditPlayerClick}
+                  onToggleWatchlist={state.toggleWatchlist}
+                />
+              )}
+
+              {state.activeTab === "opponents" && (
+                <OpponentRosters
+                  numTeams={state.numTeams}
+                  targetTeamId={state.targetTeamId}
+                  getTeamRosterList={state.getTeamRosterList}
+                />
+              )}
+            </>
           )}
         </div>
       </div>

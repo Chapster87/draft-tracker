@@ -1,7 +1,4 @@
-import {
-  getRosterPositions,
-  Player,
-} from "../../../../data/recommendation-engine"
+import { Player } from "../../../../data/recommendation-engine"
 import s from "./style.module.css"
 
 export interface OpponentRostersProps {
@@ -27,14 +24,21 @@ export function OpponentRosters({
         {Array.from({ length: numTeams }).map((_, idx) => {
           const id = idx + 1
           const roster = getTeamRosterList(id)
-          const counts = getRosterPositions(roster.map((p) => p.id))
+          const counts = {
+            QB: 0,
+            RB: 0,
+            WR: 0,
+            TE: 0,
+            DST: 0,
+            K: 0,
+          }
+          roster.forEach((p) => {
+            counts[p.position]++
+          })
           const isOurTeam = id === targetTeamId
 
           return (
-            <div
-              key={id}
-              className={isOurTeam ? s.cardOurs : s.card}
-            >
+            <div key={id} className={isOurTeam ? s.cardOurs : s.card}>
               <div className={s.cardHeader}>
                 <strong className={isOurTeam ? s.nameOurs : s.name}>
                   {isOurTeam ? "👤 Your Team (Team 1)" : `👥 Team ${id}`}

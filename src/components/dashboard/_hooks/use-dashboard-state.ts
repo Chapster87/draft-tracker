@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react"
 import {
   Player,
-  MOCK_PLAYERS,
   StrategyKey,
   LeagueSettings,
   evaluatePlayers,
 } from "../../../data/recommendation-engine"
 
-export type DashboardTab = "board" | "optimizer" | "opponents"
+export type DashboardTab = "board" | "cheatSheet" | "optimizer" | "opponents"
+
+export type PlayersLoadState = "loading" | "live" | "empty" | "error"
 
 export type PlayerRecommendation = ReturnType<typeof evaluatePlayers>[number]
 
@@ -23,7 +24,7 @@ export function useDashboardState() {
   const [draftedPicks, setDraftedPicks] = useState<
     { teamId: number; playerId: number; overallPick: number }[]
   >([])
-  const [watchlist, setWatchlist] = useState<number[]>([103, 203])
+  const [watchlist, setWatchlist] = useState<number[]>([])
   const [customSituations, setCustomSituations] = useState<
     Record<number, { tag: Player["situationTag"]; notes: string }>
   >({})
@@ -33,6 +34,81 @@ export function useDashboardState() {
   const [editNotes, setEditNotes] = useState<string>("")
 
   const [activeTab, setActiveTab] = useState<DashboardTab>("board")
+
+  const [livePlayers, setLivePlayers] = useState<Record<number, Player> | null>(
+    null
+  )
+  const [playersLoadState, setPlayersLoadState] =
+    useState<PlayersLoadState>("loading")
+
+  useEffect(() => {
+    let cancelled = false
+
+    const syncFromPoll = async () => {
+      try {
+        const res = await fetch("/api/draft/poll")
+        if (!res.ok) {
+          if (!cancelled) {
+            setPlayersLoadState((prev) => (prev === "live" ? prev : "error"))
+          }
+          return
+        }
+        const data = await res.json()
+        if (cancelled) return
+
+        if (data.players && typeof data.players === "object") {
+          const count = Object.keys(data.players).length
+          if (count > 0) {
+            setLivePlayers(data.players as Record<number, Player>)
+            setPlayersLoadState("live")
+          } else {
+            setPlayersLoadState((prev) => (prev === "live" ? prev : "empty"))
+          }
+        } else {
+          setPlayersLoadState((prev) => (prev === "live" ? prev : "empty"))
+        }
+
+        if (Array.isArray(data.recentPicks) && data.recentPicks.length > 0) {
+          const picks = [...data.recentPicks]
+            .reverse()
+            .map(
+              (p: {
+                teamId: number
+                playerId: number
+                overallPick: number
+              }) => ({
+                teamId: p.teamId,
+                playerId: p.playerId,
+                overallPick: p.overallPick,
+              })
+            )
+          setDraftedPicks(picks)
+        }
+
+        if (data.teams && typeof data.teams === "object") {
+          const teamCount = Object.keys(data.teams).length
+          if (teamCount > 0) setNumTeams(teamCount)
+        }
+      } catch (err) {
+        console.error("Failed to sync draft poll:", err)
+        if (!cancelled) {
+          setPlayersLoadState((prev) => (prev === "live" ? prev : "error"))
+        }
+      }
+    }
+
+    syncFromPoll()
+    const interval = setInterval(syncFromPoll, 5000)
+    return () => {
+      cancelled = true
+      clearInterval(interval)
+    }
+  }, [])
+
+  // No mock fallback — empty until live ESPN pool arrives
+  const playerPool: Player[] = livePlayers ? Object.values(livePlayers) : []
+
+  const resolvePlayer = (id: number): Player | undefined => livePlayers?.[id]
 
   useEffect(() => {
     fetch("/api/draft/preferences")
@@ -103,7 +179,8 @@ export function useDashboardState() {
     strategy,
     leagueSettings,
     watchlist,
-    customSituations
+    customSituations,
+    playerPool
   )
 
   const currentOverallPick = draftedPicks.length + 1
@@ -130,7 +207,7 @@ export function useDashboardState() {
   }
 
   const autoDraftNext = () => {
-    const available = MOCK_PLAYERS.filter((p) => !draftedIds.includes(p.id))
+    const available = playerPool.filter((p) => !draftedIds.includes(p.id))
     if (available.length === 0) return
     available.sort((a, b) => a.adp - b.adp)
     draftPlayer(available[0].id)
@@ -160,20 +237,20 @@ export function useDashboardState() {
 
   const teamRoster = draftedPicks
     .filter((pick) => pick.teamId === targetTeamId)
-    .map((pick) => MOCK_PLAYERS.find((p) => p.id === pick.playerId))
+    .map((pick) => resolvePlayer(pick.playerId))
     .filter((p): p is Player => !!p)
 
   const getTeamRosterList = (teamId: number) => {
     return draftedPicks
       .filter((pick) => pick.teamId === teamId)
-      .map((pick) => MOCK_PLAYERS.find((p) => p.id === pick.playerId))
+      .map((pick) => resolvePlayer(pick.playerId))
       .filter((p): p is Player => !!p)
   }
 
   const selectedPlayerName =
     selectedPlayerId === null
       ? null
-      : (MOCK_PLAYERS.find((p) => p.id === selectedPlayerId)?.name ?? null)
+      : (resolvePlayer(selectedPlayerId)?.name ?? null)
 
   return {
     strategy,
@@ -195,6 +272,8 @@ export function useDashboardState() {
     currentRound,
     activeTeamId,
     teamRoster,
+    playerPool,
+    playersLoadState,
     updatePreference,
     toggleWatchlist,
     autoDraftNext,

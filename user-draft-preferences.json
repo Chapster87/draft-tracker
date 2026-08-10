@@ -1,11 +1,6 @@
 {
-  "strategy": "ROBUST_WR",
+  "strategy": "BPA",
   "isPpr": true,
   "receptionPoints": 1,
-  "numTeams": 12,
-  "watchlist": [
-    103,
-    203
-  ],
-  "customSituations": {}
+  "numTeams": 12
 }

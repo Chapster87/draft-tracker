@@ -2,6 +2,20 @@ import { NextResponse } from "next/server"
 import axios from "axios"
 import { getValidCookies } from "../../../../helpers/auth-helper"
 import { DraftState } from "../../../../data/draft-state"
+import {
+  EnginePlayer,
+  EspnRawPlayerEntry,
+  ESPN_POSITION_BY_ID,
+  mapEspnPlayerPool,
+} from "../../../../data/espn-player-map"
+import {
+  isPlayerPoolFresh,
+  readPlayerPoolStore,
+  saveFetchedPlayerPool,
+} from "../../../../data/player-store"
+
+const PLAYER_POOL_BUFFER = 100
+const DEFAULT_ROSTER_SPOTS = 16
 
 export async function GET() {
   const LEAGUE_ID = process.env.LEAGUE_ID
@@ -24,10 +38,16 @@ export async function GET() {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     }
 
-    // Fetch both draft details, team names, AND scoring rules!
+    // Fetch draft details, team names, and scoring/roster settings
     const draftUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${LEAGUE_ID}?view=mDraftDetail`
     const teamsUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${LEAGUE_ID}?view=mTeam`
     const scoringUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${LEAGUE_ID}?view=mSettings`
+    const playersUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/players?scoringPeriodId=0&view=kona_player_info`
+    const proTeamsUrl = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026?view=proTeamSchedules_wl`
+
+    // Disk-backed pool (espn-player-pool.json) — survives restarts
+    const storedPool = await readPlayerPoolStore()
+    const cacheFresh = isPlayerPoolFresh(storedPool)
 
     const [draftRes, teamsRes, scoringRes] = await Promise.all([
       axios.get(draftUrl, { headers }),
@@ -35,9 +55,95 @@ export async function GET() {
       axios.get(scoringUrl, { headers }),
     ])
 
+    // 0a. Size the player pool: fill every roster + buffer (not the whole universe)
+    const rawTeams = teamsRes.data.teams || []
+    const numTeams = rawTeams.length || 12
+    const slotCounts =
+      scoringRes.data.settings?.rosterSettings?.lineupSlotCounts || {}
+    const rosterSpotsFromSettings = (
+      Object.values(slotCounts) as number[]
+    ).reduce((sum, n) => sum + (Number(n) || 0), 0)
+    const rosterSpots =
+      rosterSpotsFromSettings > 0
+        ? rosterSpotsFromSettings
+        : DEFAULT_ROSTER_SPOTS
+    const playerLimit = numTeams * rosterSpots + PLAYER_POOL_BUFFER
+
+    // 0b. Player pool + bye weeks — refresh ESPN only when disk cache is stale
+    let playersRes: { data: unknown } | null = null
+    let proTeamsRes: { data: unknown } | null = null
+    if (!cacheFresh) {
+      ;[playersRes, proTeamsRes] = await Promise.all([
+        axios.get(playersUrl, {
+          headers: {
+            ...headers,
+            // Filter limit is unreliable on this endpoint; we slice client-side.
+            "X-Fantasy-Filter": JSON.stringify({
+              players: {
+                filterStatsForTopScoringPeriodIds: {
+                  value: 5,
+                  additionalValue: ["002026", "102026", "002025", "022026"],
+                },
+              },
+            }),
+          },
+        }),
+        axios.get(proTeamsUrl, { headers }),
+      ])
+    }
+
+    // 0c. Rank by ADP, keep draft-sized slice, map → engine shape (with byes)
+    let players: Record<number, EnginePlayer> = storedPool.players
+    if (playersRes) {
+      const data = playersRes.data
+      const rawEntries: EspnRawPlayerEntry[] = Array.isArray(data)
+        ? (data as EspnRawPlayerEntry[])
+        : ((data as { players?: EspnRawPlayerEntry[] } | null)?.players ?? [])
+
+      const byeByProTeamId: Record<number, number> = {}
+      const proTeams =
+        (
+          proTeamsRes?.data as {
+            settings?: { proTeams?: { id?: number; byeWeek?: number }[] }
+          }
+        )?.settings?.proTeams ?? []
+      for (const team of proTeams) {
+        if (team.id != null && team.byeWeek != null) {
+          byeByProTeamId[team.id] = team.byeWeek
+        }
+      }
+
+      // Keep only engine positions first so IDP/etc. don't eat the limit
+      const fantasyOnly = rawEntries.filter((entry) => {
+        const raw = entry.player ?? entry
+        return (
+          !!raw.fullName &&
+          raw.defaultPositionId != null &&
+          ESPN_POSITION_BY_ID[raw.defaultPositionId] != null
+        )
+      })
+
+      const ranked = [...fantasyOnly].sort((a, b) => {
+        const pa = a.player ?? a
+        const pb = b.player ?? b
+        const adpA = pa.ownership?.averageDraftPosition
+        const adpB = pb.ownership?.averageDraftPosition
+        const hasA = adpA != null && adpA > 0
+        const hasB = adpB != null && adpB > 0
+        if (hasA && hasB) return (adpA as number) - (adpB as number)
+        if (hasA) return -1
+        if (hasB) return 1
+        return (
+          (pb.ownership?.percentOwned ?? 0) - (pa.ownership?.percentOwned ?? 0)
+        )
+      })
+      const limited = ranked.slice(0, playerLimit)
+      players = mapEspnPlayerPool(limited, byeByProTeamId)
+      await saveFetchedPlayerPool(players)
+    }
+
     // 1. Map team names
     const teamsMap: Record<number, string> = {}
-    const rawTeams = teamsRes.data.teams || []
     rawTeams.forEach((t: any) => {
       teamsMap[t.id] = t.name || `Team ${t.id}`
     })
@@ -50,7 +156,7 @@ export async function GET() {
       scoringRules[item.statId] = item.points
     })
 
-    // 2. Map picks and find current vs. recent
+    // 3. Map picks and find current vs. recent
     const rawPicks = draftRes.data.draftDetail?.picks || []
 
     // In ESPN API, playerId of -1 indicates the pick has not been made yet
@@ -83,6 +189,7 @@ export async function GET() {
       recentPicks,
       teams: teamsMap,
       scoringRules,
+      players,
       status: "success",
     }
   }

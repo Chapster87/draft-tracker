@@ -8,6 +8,7 @@ export interface Player {
   projectedReceptions: number // Estimated receptions for PPR calculations
   sosRating: number // Strength of Schedule rating (1 to 10, 10 being easiest schedule)
   tier: number // Tier 1 (elite) to Tier 5
+  byeWeek?: number // NFL bye week (from ESPN pro team schedule)
 
   // New Situation, Injury, Suspension, and News tracking
   situationTag?:
@@ -497,7 +498,7 @@ export const MOCK_PLAYERS: Player[] = [
 ]
 
 export type StrategyKey =
-  "BPA" | "SCARCITY" | "SOS" | "HERO_RB" | "ZERO_RB" | "ROBUST_WR"
+  "BPA" | "SCARCITY" | "SOS" | "HERO_RB" | "ZERO_RB" | "HERO_WR"
 
 export function getStrategyWeight(
   strategy: StrategyKey,
@@ -556,19 +557,19 @@ export function getStrategyWeight(
     }
   }
 
-  if (strategy === "ROBUST_WR") {
+  if (strategy === "HERO_WR") {
     if (position === "WR") {
       if (round <= 4) {
         return {
           multiplier: 1.35,
-          reason: "Robust WR (Rounds 1-4): WR stacking premium",
+          reason: "Hero WR (Rounds 1-4): WR stacking premium",
         }
       }
     } else if (position === "RB" || position === "QB") {
       if (round <= 4) {
         return {
           multiplier: 0.7,
-          reason: "Robust WR (Rounds 1-4): De-prioritizing non-WRs",
+          reason: "Hero WR (Rounds 1-4): De-prioritizing non-WRs",
         }
       }
     }
@@ -578,7 +579,8 @@ export function getStrategyWeight(
 }
 
 export function getRosterPositions(
-  playerIds: number[]
+  playerIds: number[],
+  playerPool: Player[] = MOCK_PLAYERS
 ): Record<string, number> {
   const counts: Record<string, number> = {
     QB: 0,
@@ -589,7 +591,7 @@ export function getRosterPositions(
     K: 0,
   }
   playerIds.forEach((id) => {
-    const player = MOCK_PLAYERS.find((p) => p.id === id)
+    const player = playerPool.find((p) => p.id === id)
     if (player) {
       counts[player.position]++
     }
@@ -650,7 +652,8 @@ export function evaluatePlayers(
   customSituations: Record<
     number,
     { tag: Player["situationTag"]; notes: string }
-  > = {}
+  > = {},
+  playerPool: Player[] = MOCK_PLAYERS
 ): {
   player: Player & {
     isWatchlisted: boolean
@@ -662,7 +665,7 @@ export function evaluatePlayers(
   likelyLastPick: { pick: number; round: number }
 }[] {
   // 1. Get available players
-  const availablePlayers = MOCK_PLAYERS.filter(
+  const availablePlayers = playerPool.filter(
     (p) => !draftedPlayerIds.includes(p.id)
   )
 
@@ -671,7 +674,7 @@ export function evaluatePlayers(
     (p) => p.teamId === targetTeamId && p.playerId !== -1
   )
   const teamRosterIds = teamPicks.map((p) => p.playerId)
-  const rosterCounts = getRosterPositions(teamRosterIds)
+  const rosterCounts = getRosterPositions(teamRosterIds, playerPool)
 
   const currentOverallPick = draftedPlayerIds.length + 1
   const currentRound = Math.ceil(currentOverallPick / leagueSettings.numTeams)
@@ -746,7 +749,7 @@ export function evaluatePlayers(
         strategy === "BPA" ||
         strategy === "HERO_RB" ||
         strategy === "ZERO_RB" ||
-        strategy === "ROBUST_WR"
+        strategy === "HERO_WR"
       ) {
         // Best Player Available and custom strategic plans adjust by needs, situations, and strategy weightings
         score =

@@ -31,5 +31,10 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
+# local runtime data (auth, prefs, ESPN player pool cache)
+espn-cookies.json
+espn-player-pool.json
+user-draft-preferences.json
+
 # vercel
 .vercel

@@ -7,7 +7,7 @@ const STRATEGIES: { key: StrategyKey; name: string }[] = [
   { key: "SOS", name: "Strength of Schedule" },
   { key: "HERO_RB", name: "Hero RB" },
   { key: "ZERO_RB", name: "Zero RB" },
-  { key: "ROBUST_WR", name: "Robust WR" },
+  { key: "HERO_WR", name: "Hero WR" },
 ]
 
 export interface StrategyConfigProps {
