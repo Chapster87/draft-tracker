@@ -14,6 +14,7 @@ Issues are tracked on GitHub using the `gh` CLI. See `docs/agents/issue-tracker.
 - Agent actions and Wayfinder sessions MUST heavily utilize GitHub native sub-issue and blocking tags (`--parent`, `--add-sub-issue`, `--add-blocked-by`, `--add-blocking`).
 - Sub-issues are the preferred method for task decomposition.
 - Always manage the frontier by wiring blocking relationships between tickets.
+- When creating or updating GitHub issues, put title and body content directly in the `gh` invocation (`--body` / `--title`). Do not stage issue text in temp files in the repo.
 
 ## Domain docs
 
