@@ -1,5 +1,5 @@
 {
-  "strategy": "HERO_RB",
+  "strategy": "ROBUST_WR",
   "isPpr": true,
   "receptionPoints": 1,
   "numTeams": 12,

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useDraftPolling } from "../hooks/useDraftPolling"
 import { ScoringContainer } from "@components/draft-log-container/scoring"
 import { SessionInfo } from "@components/session-info"
-import { RecommendationPrototype } from "@components/RecommendationPrototype"
+import { Dashboard } from "@components/dashboard"
 import s from "./style.module.css"
 
 interface AuthStatus {
@@ -72,7 +72,7 @@ export default function Home() {
           >
             🎯 Recommendation Engine Playground
           </h2>
-          <RecommendationPrototype />
+          <Dashboard />
         </div>
 
         <aside>

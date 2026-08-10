@@ -1,0 +1,27 @@
+.root {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 8px;
+}
+
+.tab,
+.tabActive {
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tab {
+  background-color: transparent;
+  color: #475569;
+}
+
+.tabActive {
+  background-color: #1e293b;
+  color: #ffffff;
+}

@@ -1,0 +1,144 @@
+.heading {
+  margin: 0;
+  padding-bottom: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background-color: #ffffff;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.headRow {
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.th {
+  padding: 12px 16px;
+}
+
+.thCenter {
+  text-align: center;
+}
+
+.row,
+.rowWatch {
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.row {
+  background-color: transparent;
+}
+
+.rowWatch {
+  background-color: #fef08a1a;
+}
+
+.td {
+  padding: 12px 16px;
+}
+
+.rank {
+  padding: 12px 16px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.playerName {
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.team {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.situationBadge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 4px;
+  margin-top: 4px;
+  border: 1px solid;
+}
+
+.pos {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.posWr {
+  background-color: #ffe4e6;
+}
+
+.posRb {
+  background-color: #ecfdf5;
+}
+
+.posDefault {
+  background-color: #eff6ff;
+}
+
+.adp {
+  padding: 12px 16px;
+  color: #475569;
+}
+
+.score {
+  padding: 12px 16px;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+.forecast {
+  padding: 12px 16px;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.forecastPick {
+  font-size: 12px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.reason {
+  padding: 12px 16px;
+  color: #475569;
+  font-size: 12px;
+  max-width: 300px;
+}
+
+.watchCell {
+  padding: 12px 16px;
+  text-align: center;
+}
+
+.watchButton {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+}

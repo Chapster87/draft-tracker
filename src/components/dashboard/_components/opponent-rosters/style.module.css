@@ -1,0 +1,102 @@
+.heading {
+  margin: 0;
+  padding-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.blurb {
+  margin: 0;
+  padding-bottom: 20px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.card,
+.cardOurs {
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card {
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+}
+
+.cardOurs {
+  border: 2px solid #38bdf8;
+  background-color: #f0f9ff;
+}
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 4px;
+}
+
+.name,
+.nameOurs {
+  font-size: 14px;
+}
+
+.name {
+  color: #1e293b;
+}
+
+.nameOurs {
+  color: #0369a1;
+}
+
+.pickCount {
+  font-size: 12px;
+  background-color: #e2e8f0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.counts {
+  display: flex;
+  gap: 4px;
+  font-size: 12px;
+  flex-wrap: wrap;
+  color: #475569;
+}
+
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  margin-top: 4px;
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 8px;
+  max-height: 100px;
+  overflow-y: auto;
+}
+
+.empty {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.playerRow {
+  display: flex;
+  justify-content: space-between;
+}
+
+.team {
+  color: #64748b;
+}
