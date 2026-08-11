@@ -1,3 +1,4 @@
+import type { LeagueTeam } from "../../../../data/draft-state"
 import { Player, StrategyKey } from "../../../../data/recommendation-engine"
 import { DraftSimulator } from "../draft-simulator"
 import { StrategyConfig } from "../strategy-config"
@@ -10,6 +11,9 @@ export interface SidebarProps {
   currentOverallPick: number
   activeTeamId: number
   targetTeamId: number
+  defaultTeamId: number
+  leagueTeams: LeagueTeam[]
+  onSeatChange: (teamId: number) => void
   isDraftComplete: boolean
   onAutoDraft: () => void
   onReset: () => void
@@ -30,6 +34,9 @@ export function Sidebar({
   currentOverallPick,
   activeTeamId,
   targetTeamId,
+  defaultTeamId,
+  leagueTeams,
+  onSeatChange,
   isDraftComplete,
   onAutoDraft,
   onReset,
@@ -44,8 +51,40 @@ export function Sidebar({
   onCancelSituation,
   teamRoster,
 }: SidebarProps) {
+  const seatOptions = leagueTeams
+    .slice()
+    .sort((a, b) => a.draftSlot - b.draftSlot)
+
   return (
     <aside className={s.root}>
+      <div className={s.seatBlock}>
+        <label className={s.seatLabel}>
+          <span className={s.seatLabelText}>Viewing as</span>
+          <select
+            className={s.seatSelect}
+            value={targetTeamId}
+            onChange={(e) => onSeatChange(Number(e.target.value))}
+            disabled={seatOptions.length === 0}
+          >
+            {seatOptions.length === 0 ? (
+              <option value={targetTeamId}>Team {targetTeamId}</option>
+            ) : (
+              seatOptions.map((t) => (
+                <option key={t.id} value={t.id}>
+                  Slot {t.draftSlot} — {t.name}
+                  {t.ownerName ? ` · ${t.ownerName}` : ""}
+                </option>
+              ))
+            )}
+          </select>
+        </label>
+        <p className={s.seatHint}>
+          {targetTeamId === defaultTeamId
+            ? `Default seat ${defaultTeamId} (TEAM_ID)`
+            : `Override · default is ${defaultTeamId}`}
+          {" · "}drives Hub, Opponent Snap, recommendations
+        </p>
+      </div>
       <DraftSimulator
         currentRound={currentRound}
         currentOverallPick={currentOverallPick}

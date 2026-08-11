@@ -22,6 +22,11 @@ const TABS: { id: DashboardTab; label: string; desc: string }[] = [
     label: "👥 Opponent Snap",
     desc: "Live positional counts and short rosters by real team name",
   },
+  {
+    id: "hub",
+    label: "🏟️ League Hub",
+    desc: "Identity, draft order, settings snapshot, tendency placeholders",
+  },
 ]
 
 export interface DashboardTabsProps {

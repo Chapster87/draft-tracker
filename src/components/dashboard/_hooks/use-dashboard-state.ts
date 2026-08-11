@@ -1,27 +1,45 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Player,
   StrategyKey,
   LeagueSettings,
   evaluatePlayers,
 } from "../../../data/recommendation-engine"
+import type {
+  LeagueTeam,
+  LeagueSettingsSnapshot,
+} from "../../../data/draft-state"
+import { useSeat } from "../../seat-context"
 
-export type DashboardTab = "board" | "cheatSheet" | "optimizer" | "opponents"
+export type DashboardTab =
+  "board" | "cheatSheet" | "optimizer" | "opponents" | "hub"
 
 export type PlayersLoadState = "loading" | "live" | "empty" | "error"
 
 export type PlayerRecommendation = ReturnType<typeof evaluatePlayers>[number]
 
 export function useDashboardState() {
+  const { setTargetTeamId: publishSeat } = useSeat()
   const [strategy, setStrategy] = useState<StrategyKey>("BPA")
   // League scoring/size are ESPN source-of-truth (not user preferences)
   const [isPpr, setIsPpr] = useState(false)
   const [receptionPoints, setReceptionPoints] = useState(0)
   const [numTeams, setNumTeams] = useState(12)
   const [teams, setTeams] = useState<Record<number, string>>({})
-  const [targetTeamId] = useState<number>(1)
+  const [leagueTeams, setLeagueTeams] = useState<LeagueTeam[]>([])
+  const [settingsSnapshot, setSettingsSnapshot] =
+    useState<LeagueSettingsSnapshot | null>(null)
+  const [leagueName, setLeagueName] = useState<string | null>(null)
+  const [defaultTeamId, setDefaultTeamId] = useState<number>(1)
+  const [targetTeamId, setTargetTeamIdState] = useState<number>(1)
+  const seatInitializedRef = useRef(false)
+
+  const setTargetTeamId = (id: number) => {
+    setTargetTeamIdState(id)
+    publishSeat(id)
+  }
 
   const [draftedPicks, setDraftedPicks] = useState<
     { teamId: number; playerId: number; overallPick: number }[]
@@ -101,6 +119,27 @@ export function useDashboardState() {
               }
             }
             setTeams(next)
+          }
+        }
+
+        if (Array.isArray(data.leagueTeams)) {
+          setLeagueTeams(data.leagueTeams as LeagueTeam[])
+        }
+        if (
+          data.settingsSnapshot &&
+          typeof data.settingsSnapshot === "object"
+        ) {
+          setSettingsSnapshot(data.settingsSnapshot as LeagueSettingsSnapshot)
+        }
+        if (typeof data.leagueName === "string") {
+          setLeagueName(data.leagueName)
+        }
+        if (typeof data.defaultTeamId === "number") {
+          setDefaultTeamId(data.defaultTeamId)
+          if (!seatInitializedRef.current) {
+            seatInitializedRef.current = true
+            setTargetTeamIdState(data.defaultTeamId)
+            publishSeat(data.defaultTeamId)
           }
         }
 
@@ -269,7 +308,12 @@ export function useDashboardState() {
     receptionPoints,
     numTeams,
     teams,
+    leagueTeams,
+    settingsSnapshot,
+    leagueName,
+    defaultTeamId,
     targetTeamId,
+    setTargetTeamId,
     watchlist,
     activeTab,
     setActiveTab,

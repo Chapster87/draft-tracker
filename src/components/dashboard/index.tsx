@@ -8,6 +8,7 @@ import { WarRoomBoard } from "./_components/war-room-board"
 import { CheatSheet } from "./_components/cheat-sheet"
 import { RosterOptimizer } from "./_components/roster-optimizer"
 import { OpponentSnap } from "./_components/opponent-snap"
+import { LeagueHub } from "./_components/league-hub"
 import s from "./style.module.css"
 
 export function Dashboard() {
@@ -53,6 +54,9 @@ export function Dashboard() {
           currentOverallPick={state.currentOverallPick}
           activeTeamId={state.activeTeamId}
           targetTeamId={state.targetTeamId}
+          defaultTeamId={state.defaultTeamId}
+          leagueTeams={state.leagueTeams}
+          onSeatChange={state.setTargetTeamId}
           isDraftComplete={
             hasPlayers && state.draftedIds.length >= state.playerPool.length
           }
@@ -78,7 +82,15 @@ export function Dashboard() {
             onTabChange={state.setActiveTab}
           />
 
-          {!hasPlayers ? (
+          {state.activeTab === "hub" ? (
+            <LeagueHub
+              leagueName={state.leagueName}
+              teams={state.leagueTeams}
+              settings={state.settingsSnapshot}
+              targetTeamId={state.targetTeamId}
+              defaultTeamId={state.defaultTeamId}
+            />
+          ) : !hasPlayers ? (
             <div className={s.playersUnavailable}>
               {state.playersLoadState === "loading"
                 ? "Fetching live player pool from ESPN…"

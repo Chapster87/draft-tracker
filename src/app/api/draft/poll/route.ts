@@ -142,11 +142,22 @@ export async function GET() {
       await saveFetchedPlayerPool(players)
     }
 
-    // 1. Map team names
+    // 1. Map team names + member display names
     const teamsMap: Record<number, string> = {}
     rawTeams.forEach((t: any) => {
       teamsMap[t.id] = t.name || `Team ${t.id}`
     })
+
+    const members = teamsRes.data.members || []
+    const memberNameById: Record<string, string> = {}
+    for (const m of members) {
+      if (!m?.id) continue
+      const display =
+        m.displayName ||
+        [m.firstName, m.lastName].filter(Boolean).join(" ") ||
+        ""
+      if (display) memberNameById[m.id] = display
+    }
 
     // 2. Parse scoring rules
     const scoringRules: Record<string, number> = {}
@@ -155,6 +166,78 @@ export async function GET() {
     rawScoring.forEach((item: any) => {
       scoringRules[item.statId] = item.points
     })
+
+    // Draft order / settings (available on draft or settings payload)
+    const draftSettings =
+      draftRes.data.settings?.draftSettings ||
+      scoringRes.data.settings?.draftSettings ||
+      {}
+    const pickOrder: number[] = Array.isArray(draftSettings.pickOrder)
+      ? draftSettings.pickOrder.map((id: unknown) => Number(id))
+      : rawTeams.map((t: any) => Number(t.id))
+    const draftType = String(draftSettings.type || "SNAKE")
+
+    const slotByTeamId: Record<number, number> = {}
+    pickOrder.forEach((teamId, idx) => {
+      slotByTeamId[teamId] = idx + 1
+    })
+
+    const leagueTeams = rawTeams.map((t: any) => {
+      const id = Number(t.id)
+      const name = t.name || `Team ${id}`
+      const ownerRaw = t.primaryOwner
+        ? (memberNameById[t.primaryOwner] ?? null)
+        : null
+      const ownerName =
+        ownerRaw && ownerRaw.trim().toLowerCase() !== name.trim().toLowerCase()
+          ? ownerRaw
+          : null
+      return {
+        id,
+        name,
+        abbrev: t.abbrev,
+        ownerName,
+        primaryOwner: t.primaryOwner,
+        draftSlot: slotByTeamId[id] ?? id,
+      }
+    })
+
+    const receptionRaw = scoringRules["53"] ?? scoringRules[53 as any] ?? 0
+    const receptionPoints =
+      typeof receptionRaw === "number"
+        ? receptionRaw
+        : Number(receptionRaw) || 0
+    const scoringLabel =
+      receptionPoints >= 1
+        ? "PPR"
+        : receptionPoints > 0
+          ? "Half-PPR"
+          : "Standard"
+    const playoffTeams =
+      scoringRes.data.settings?.scheduleSettings?.playoffTeamCount ?? null
+    const leagueName =
+      scoringRes.data.settings?.name ||
+      draftRes.data.settings?.name ||
+      teamsRes.data.settings?.name ||
+      undefined
+
+    const envTeamRaw = process.env.TEAM_ID
+    const envTeam = envTeamRaw ? Number(envTeamRaw) : NaN
+    const defaultTeamId =
+      !Number.isNaN(envTeam) &&
+      leagueTeams.some((t: { id: number }) => t.id === envTeam)
+        ? envTeam
+        : (pickOrder[0] ?? leagueTeams[0]?.id ?? 1)
+
+    const settingsSnapshot = {
+      teamCount: numTeams,
+      scoringLabel,
+      receptionPoints,
+      rosterSize: rosterSpots,
+      playoffTeams: typeof playoffTeams === "number" ? playoffTeams : null,
+      draftType,
+      pickOrder,
+    }
 
     // 3. Map picks and find current vs. recent
     const rawPicks = draftRes.data.draftDetail?.picks || []
@@ -190,6 +273,10 @@ export async function GET() {
       teams: teamsMap,
       scoringRules,
       players,
+      leagueTeams,
+      settingsSnapshot,
+      leagueName,
+      defaultTeamId,
       status: "success",
     }
   }

@@ -5,6 +5,7 @@ import { useDraftPolling } from "../hooks/useDraftPolling"
 import { ScoringContainer } from "@components/draft-log-container/scoring"
 import { SessionInfo } from "@components/session-info"
 import { Dashboard } from "@components/dashboard"
+import { SeatProvider } from "../components/seat-context"
 import s from "./style.module.css"
 
 interface AuthStatus {
@@ -37,54 +38,56 @@ export default function Home() {
   }, [data])
 
   return (
-    <main className={s.main}>
-      <div className={s.header}>
-        <div className={s.headerRow}>
-          <h1 className={s.title}>🏈 NFL Draft Tracker</h1>
+    <SeatProvider>
+      <main className={s.main}>
+        <div className={s.header}>
+          <div className={s.headerRow}>
+            <h1 className={s.title}>🏈 NFL Draft Tracker</h1>
 
-          <div className={s.statusIndicator}>
-            <SessionInfo authStatus={authStatus} />
-            <span className={s.pulse}></span>
-            <span
-              style={{
-                fontSize: "0.85rem",
-                fontWeight: "600",
-                color: "#16a34a",
-              }}
-            >
-              ESPN Session Automation: Active
-            </span>
+            <div className={s.statusIndicator}>
+              <SessionInfo authStatus={authStatus} />
+              <span className={s.pulse}></span>
+              <span
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: "600",
+                  color: "#16a34a",
+                }}
+              >
+                ESPN Session Automation: Active
+              </span>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Layout grid removed */}
+        {/* Layout grid removed */}
 
-      <div className={s.bottomSection}>
-        <div>
-          <h2
-            style={{
-              fontSize: "1.5rem",
-              fontWeight: "800",
-              color: "#1e293b",
-              margin: "0 0 1rem 0",
-            }}
-          >
-            🎯 Recommendation Engine Playground
-          </h2>
-          <Dashboard />
+        <div className={s.bottomSection}>
+          <div>
+            <h2
+              style={{
+                fontSize: "1.5rem",
+                fontWeight: "800",
+                color: "#1e293b",
+                margin: "0 0 1rem 0",
+              }}
+            >
+              🎯 Recommendation Engine Playground
+            </h2>
+            <Dashboard />
+          </div>
+
+          <aside>
+            {data && data.scoringRules && (
+              <ScoringContainer
+                data={data}
+                isLoading={isLoading}
+                scoringRules={data.scoringRules}
+              />
+            )}
+          </aside>
         </div>
-
-        <aside>
-          {data && data.scoringRules && (
-            <ScoringContainer
-              data={data}
-              isLoading={isLoading}
-              scoringRules={data.scoringRules}
-            />
-          )}
-        </aside>
-      </div>
-    </main>
+      </main>
+    </SeatProvider>
   )
 }
