@@ -1,12 +1,16 @@
 import {
   DEFAULT_HISTORY_WINDOW,
   readCachedDraftHistory,
+  type FantasyPosition,
   type SeasonDraftCache,
 } from "./draft-history"
 import { readBoardAdpMap } from "./board-adp"
 
 /** Rounds treated as "early" for mean early-round reach (aligned with signal A). */
 export const EARLY_ROUNDS_MAX = 5
+
+/** First round treated as "late" for signal D (inclusive). */
+export const LATE_ROUNDS_MIN = 10
 
 /** Max notable reach rows kept per manager for Hub cards. */
 export const NOTABLE_REACH_LIMIT = 5
@@ -40,13 +44,44 @@ export interface TendencySignalB {
   notableReaches: ReachObservation[]
 }
 
-/** Placeholder slots so A/D attach without rewriting Hub consumers. */
+/** Signal A — early-round position mix (rounds 1..EARLY_ROUNDS_MAX). */
 export interface TendencySignalA {
   status: TendencySignalStatus
+  /** Early-round picks attributed to this manager. */
+  eligiblePicks: number
+  /** Early picks with a resolved fantasy position. */
+  scoredPicks: number
+  /** Counts among scored early picks. */
+  positionCounts: Partial<Record<FantasyPosition, number>>
+  /** Share of scored early picks (0–1) by position. */
+  positionShare: Partial<Record<FantasyPosition, number>>
+  /** Highest-count positions first (ties keep stable pos order). */
+  topPositions: FantasyPosition[]
 }
 
+/**
+ * Signal D — late-round habits.
+ * Position/team habits use human picks only (autoDraftTypeId === 0);
+ * autoDraftLateRate still reflects all late eligible picks.
+ */
 export interface TendencySignalD {
   status: TendencySignalStatus
+  /** Late-round picks attributed to this manager. */
+  eligiblePicks: number
+  /** Late human picks (auto filtered out). */
+  humanPicks: number
+  /** Late human picks with resolved position (flyer/handcuff corpus). */
+  scoredHumanPicks: number
+  /** Share of late eligible picks that were auto/assistant. */
+  autoDraftLateRate: number | null
+  /** Mean round of K picks (all attributed Ks; usually one/season). */
+  meanKRound: number | null
+  /** Mean round of DST picks. */
+  meanDstRound: number | null
+  /** Share of late human positioned picks that are RB. */
+  lateRbShare: number | null
+  /** Same-season same-NFL-team RB after an earlier RB (human late). */
+  handcuffCount: number
 }
 
 export interface ManagerTendencyProfile {
@@ -78,6 +113,7 @@ export interface ComputeTendenciesOptions {
   /** When seasonIds omitted, keep last N cached seasons. */
   window?: number
   earlyRoundsMax?: number
+  lateRoundsMin?: number
   notableLimit?: number
 }
 
@@ -90,6 +126,294 @@ function signalStatus(eligible: number, scored: number): TendencySignalStatus {
   if (scored <= 0) return "empty"
   if (scored < eligible) return "partial"
   return "ok"
+}
+
+const FANTASY_POSITION_ORDER: FantasyPosition[] = [
+  "QB",
+  "RB",
+  "WR",
+  "TE",
+  "DST",
+  "K",
+]
+
+/** Starter slots only — FLEX/BENCH are not pure position. */
+const LINEUP_SLOT_TO_POSITION: Record<number, FantasyPosition> = {
+  0: "QB",
+  2: "RB",
+  4: "WR",
+  6: "TE",
+  16: "DST",
+  17: "K",
+}
+
+function isHumanPick(autoDraftTypeId: number | undefined): boolean {
+  return autoDraftTypeId == null || autoDraftTypeId === 0
+}
+
+function resolvePickPosition(pick: {
+  position?: FantasyPosition
+  lineupSlotId?: number
+}): FantasyPosition | undefined {
+  if (pick.position) return pick.position
+  if (pick.lineupSlotId == null) return undefined
+  return LINEUP_SLOT_TO_POSITION[pick.lineupSlotId]
+}
+
+function emptySignalA(eligiblePicks: number): TendencySignalA {
+  return {
+    status: signalStatus(eligiblePicks, 0),
+    eligiblePicks,
+    scoredPicks: 0,
+    positionCounts: {},
+    positionShare: {},
+    topPositions: [],
+  }
+}
+
+function summarizeA(
+  eligiblePicks: number,
+  positions: FantasyPosition[]
+): TendencySignalA {
+  const scoredPicks = positions.length
+  if (scoredPicks === 0) return emptySignalA(eligiblePicks)
+
+  const positionCounts: Partial<Record<FantasyPosition, number>> = {}
+  for (const pos of positions) {
+    positionCounts[pos] = (positionCounts[pos] ?? 0) + 1
+  }
+
+  const positionShare: Partial<Record<FantasyPosition, number>> = {}
+  for (const pos of FANTASY_POSITION_ORDER) {
+    const n = positionCounts[pos]
+    if (n) positionShare[pos] = n / scoredPicks
+  }
+
+  const topPositions = FANTASY_POSITION_ORDER.filter(
+    (pos) => (positionCounts[pos] ?? 0) > 0
+  ).sort((a, b) => (positionCounts[b] ?? 0) - (positionCounts[a] ?? 0))
+
+  return {
+    status: signalStatus(eligiblePicks, scoredPicks),
+    eligiblePicks,
+    scoredPicks,
+    positionCounts,
+    positionShare,
+    topPositions,
+  }
+}
+
+/**
+ * Pure A compute: early-round position mix per primaryOwner.
+ * Position = pick.position, else unambiguous lineupSlotId; else omit from shares.
+ */
+export function computeSignalAByManager(
+  seasons: SeasonDraftCache[],
+  options: { earlyRoundsMax?: number } = {}
+): Record<string, TendencySignalA> {
+  const earlyRoundsMax = options.earlyRoundsMax ?? EARLY_ROUNDS_MAX
+
+  const eligibleByManager: Record<string, number> = {}
+  const positionsByManager: Record<string, FantasyPosition[]> = {}
+
+  for (const season of seasons) {
+    const ownerByTeam: Record<number, string> = {}
+    for (const team of season.teams) {
+      ownerByTeam[team.teamId] = team.primaryOwner
+    }
+
+    for (const pick of season.picks) {
+      if (pick.roundId < 1 || pick.roundId > earlyRoundsMax) continue
+
+      const managerId = pick.primaryOwner || ownerByTeam[pick.teamId]
+      if (!managerId) continue
+
+      eligibleByManager[managerId] = (eligibleByManager[managerId] ?? 0) + 1
+
+      const pos = resolvePickPosition(pick)
+      if (!pos) continue
+      ;(positionsByManager[managerId] ??= []).push(pos)
+    }
+  }
+
+  const out: Record<string, TendencySignalA> = {}
+  for (const managerId of Object.keys(eligibleByManager)) {
+    out[managerId] = summarizeA(
+      eligibleByManager[managerId] ?? 0,
+      positionsByManager[managerId] ?? []
+    )
+  }
+  return out
+}
+
+/** Optional NFL team abbrev when history enrichment has run. */
+type PickNflTeam = { nflTeam?: string }
+
+function resolvePickNflTeam(pick: PickNflTeam): string | undefined {
+  const raw = pick.nflTeam?.trim()
+  if (!raw) return undefined
+  const team = raw.toUpperCase()
+  if (team === "FA") return undefined
+  return team
+}
+
+function emptySignalD(eligiblePicks: number): TendencySignalD {
+  return {
+    status: signalStatus(eligiblePicks, 0),
+    eligiblePicks,
+    humanPicks: 0,
+    scoredHumanPicks: 0,
+    autoDraftLateRate: eligiblePicks > 0 ? 1 : null,
+    meanKRound: null,
+    meanDstRound: null,
+    lateRbShare: null,
+    handcuffCount: 0,
+  }
+}
+
+function statusD(
+  eligiblePicks: number,
+  humanPicks: number,
+  scoredHumanPicks: number,
+  hasKdTiming: boolean
+): TendencySignalStatus {
+  if (eligiblePicks <= 0) return "empty"
+  if (humanPicks <= 0) return "empty"
+  if (scoredHumanPicks <= 0 && !hasKdTiming) return "partial"
+  if (scoredHumanPicks < humanPicks) return "partial"
+  return "ok"
+}
+
+function summarizeD(args: {
+  eligiblePicks: number
+  humanPicks: number
+  scoredHumanPicks: number
+  autoLatePicks: number
+  kRounds: number[]
+  dstRounds: number[]
+  lateRbPicks: number
+  handcuffCount: number
+}): TendencySignalD {
+  const {
+    eligiblePicks,
+    humanPicks,
+    scoredHumanPicks,
+    autoLatePicks,
+    kRounds,
+    dstRounds,
+    lateRbPicks,
+    handcuffCount,
+  } = args
+
+  if (eligiblePicks <= 0) return emptySignalD(0)
+
+  const hasKdTiming = kRounds.length > 0 || dstRounds.length > 0
+
+  return {
+    status: statusD(eligiblePicks, humanPicks, scoredHumanPicks, hasKdTiming),
+    eligiblePicks,
+    humanPicks,
+    scoredHumanPicks,
+    autoDraftLateRate: autoLatePicks / eligiblePicks,
+    meanKRound: mean(kRounds),
+    meanDstRound: mean(dstRounds),
+    lateRbShare: scoredHumanPicks > 0 ? lateRbPicks / scoredHumanPicks : null,
+    handcuffCount,
+  }
+}
+
+/**
+ * Pure D compute: late-round habits per primaryOwner.
+ * Auto picks excluded from position/team habits; included in autoDraftLateRate.
+ * Handcuffs require pick.nflTeam (enrichment); otherwise count stays 0.
+ */
+export function computeSignalDByManager(
+  seasons: SeasonDraftCache[],
+  options: { lateRoundsMin?: number } = {}
+): Record<string, TendencySignalD> {
+  const lateRoundsMin = options.lateRoundsMin ?? LATE_ROUNDS_MIN
+
+  const eligibleByManager: Record<string, number> = {}
+  const humanByManager: Record<string, number> = {}
+  const scoredHumanByManager: Record<string, number> = {}
+  const autoLateByManager: Record<string, number> = {}
+  const kRoundsByManager: Record<string, number[]> = {}
+  const dstRoundsByManager: Record<string, number[]> = {}
+  const lateRbByManager: Record<string, number> = {}
+  const handcuffByManager: Record<string, number> = {}
+
+  for (const season of seasons) {
+    const ownerByTeam: Record<number, string> = {}
+    for (const team of season.teams) {
+      ownerByTeam[team.teamId] = team.primaryOwner
+    }
+
+    // RB NFL teams already rostered this season (any round) → handcuff detect.
+    const rbTeamsByManager: Record<string, Set<string>> = {}
+
+    const picks = season.picks
+      .slice()
+      .sort((a, b) => a.overallPickNumber - b.overallPickNumber)
+
+    for (const pick of picks) {
+      const managerId = pick.primaryOwner || ownerByTeam[pick.teamId]
+      if (!managerId) continue
+
+      const human = isHumanPick(pick.autoDraftTypeId)
+      const pos = resolvePickPosition(pick)
+      const nflTeam = resolvePickNflTeam(pick as PickNflTeam)
+      const late = pick.roundId >= lateRoundsMin
+
+      if (late) {
+        eligibleByManager[managerId] = (eligibleByManager[managerId] ?? 0) + 1
+        if (human) {
+          humanByManager[managerId] = (humanByManager[managerId] ?? 0) + 1
+          if (pos) {
+            scoredHumanByManager[managerId] =
+              (scoredHumanByManager[managerId] ?? 0) + 1
+            if (pos === "RB") {
+              lateRbByManager[managerId] = (lateRbByManager[managerId] ?? 0) + 1
+            }
+          }
+        } else {
+          autoLateByManager[managerId] = (autoLateByManager[managerId] ?? 0) + 1
+        }
+      }
+
+      // K/DST timing: human picks only (any round).
+      if (human && pos === "K") {
+        ;(kRoundsByManager[managerId] ??= []).push(pick.roundId)
+      }
+      if (human && pos === "DST") {
+        ;(dstRoundsByManager[managerId] ??= []).push(pick.roundId)
+      }
+
+      // Handcuff: human late RB on an NFL team this manager already rostered at RB.
+      if (pos === "RB" && nflTeam) {
+        const prior = (rbTeamsByManager[managerId] ??= new Set<string>())
+        if (late && human && prior.has(nflTeam)) {
+          handcuffByManager[managerId] = (handcuffByManager[managerId] ?? 0) + 1
+        }
+        // Roster ownership counts even if auto — the chair holds the player.
+        prior.add(nflTeam)
+      }
+    }
+  }
+
+  const out: Record<string, TendencySignalD> = {}
+  for (const managerId of Object.keys(eligibleByManager)) {
+    out[managerId] = summarizeD({
+      eligiblePicks: eligibleByManager[managerId] ?? 0,
+      humanPicks: humanByManager[managerId] ?? 0,
+      scoredHumanPicks: scoredHumanByManager[managerId] ?? 0,
+      autoLatePicks: autoLateByManager[managerId] ?? 0,
+      kRounds: kRoundsByManager[managerId] ?? [],
+      dstRounds: dstRoundsByManager[managerId] ?? [],
+      lateRbPicks: lateRbByManager[managerId] ?? 0,
+      handcuffCount: handcuffByManager[managerId] ?? 0,
+    })
+  }
+  return out
 }
 
 function emptySignalB(eligiblePicks: number): TendencySignalB {
@@ -195,7 +519,7 @@ export function computeSignalBByManager(
 }
 
 /**
- * Load cached history + local board ADP tables; build per-manager profiles with B filled.
+ * Load cached history + local board ADP tables; build per-manager profiles (A/B/D).
  * Does not network — caller should ensureDraftHistory / extract board ADP first.
  */
 export async function computeManagerTendencies(
@@ -226,9 +550,15 @@ export async function computeManagerTendencies(
     else seasonsMissingBoardAdp.push(seasonId)
   }
 
+  const signalA = computeSignalAByManager(seasons, {
+    earlyRoundsMax: options.earlyRoundsMax,
+  })
   const signalB = computeSignalBByManager(seasons, boardAdpBySeason, {
     earlyRoundsMax: options.earlyRoundsMax,
     notableLimit: options.notableLimit,
+  })
+  const signalD = computeSignalDByManager(seasons, {
+    lateRoundsMin: options.lateRoundsMin,
   })
 
   const nameById: Record<string, string | undefined> = {}
@@ -238,20 +568,29 @@ export async function computeManagerTendencies(
     }
   }
 
+  // Union manager keys across signals (A/D may exist where B has zero eligibles).
+  const managerIds: Record<string, true> = {}
+  for (const id of Object.keys(signalA)) managerIds[id] = true
+  for (const id of Object.keys(signalB)) managerIds[id] = true
+  for (const id of Object.keys(signalD)) managerIds[id] = true
+
   const profilesByManagerId: Record<string, ManagerTendencyProfile> = {}
   let eligiblePicks = 0
   let scoredPicks = 0
 
-  for (const [managerId, B] of Object.entries(signalB)) {
-    eligiblePicks += B.eligiblePicks
-    scoredPicks += B.scoredPicks
+  for (const managerId of Object.keys(managerIds)) {
+    const B = signalB[managerId] ?? null
+    if (B) {
+      eligiblePicks += B.eligiblePicks
+      scoredPicks += B.scoredPicks
+    }
     profilesByManagerId[managerId] = {
       managerId,
       displayName: nameById[managerId],
       seasonIds,
-      A: null,
+      A: signalA[managerId] ?? null,
       B,
-      D: null,
+      D: signalD[managerId] ?? null,
     }
   }
 

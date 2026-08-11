@@ -1,6 +1,11 @@
 import axios from "axios"
 import fs from "fs/promises"
 import path from "path"
+import {
+  ESPN_POSITION_BY_ID,
+  ESPN_TEAM_BY_ID,
+  type EspnRawPlayerEntry,
+} from "./espn-player-map"
 import { getValidCookies } from "../helpers/auth-helper"
 
 /** Default corpus: last N completed seasons (ticket + research). */
@@ -38,6 +43,48 @@ export interface SeasonDraftPick {
   /** Manager of record for teamId that season (denormalized). */
   primaryOwner?: string
   position?: FantasyPosition
+  /** NFL club abbrev (e.g. KC); set by position enrich pass. */
+  nflTeam?: string
+}
+
+export type PlayerMeta = {
+  position: FantasyPosition
+  nflTeam?: string
+}
+
+/** Pure: copy picks with position/nflTeam filled from meta map (existing values win). */
+export function applyPlayerMetaToPicks(
+  picks: SeasonDraftPick[],
+  metaByPlayerId: Record<number, PlayerMeta>
+): SeasonDraftPick[] {
+  return picks.map((pick) => {
+    const meta = metaByPlayerId[pick.playerId]
+    if (!meta) return pick
+    return {
+      ...pick,
+      position: pick.position ?? meta.position,
+      nflTeam: pick.nflTeam ?? meta.nflTeam,
+    }
+  })
+}
+
+/**
+ * Apply meta to one cached season and rewrite the season file.
+ * Returns null if the season file is missing.
+ */
+export async function enrichSeasonDraftPositions(
+  leagueId: string,
+  seasonId: number,
+  metaByPlayerId: Record<number, PlayerMeta>
+): Promise<SeasonDraftCache | null> {
+  const season = await readSeasonDraft(leagueId, seasonId)
+  if (!season) return null
+  const next: SeasonDraftCache = {
+    ...season,
+    picks: applyPlayerMetaToPicks(season.picks, metaByPlayerId),
+  }
+  await writeSeasonDraft(next)
+  return next
 }
 
 export interface SeasonDraftCache {
@@ -407,6 +454,80 @@ async function fetchLeagueHistorySeason(
   }
 }
 
+/**
+ * ESPN season player directory → playerId meta for pick enrichment.
+ * Fail-soft: empty map on non-auth errors (draft cache still usable).
+ */
+async function fetchSeasonPlayerMeta(
+  seasonId: number,
+  headers: EspnHeaders
+): Promise<{ meta: Record<number, PlayerMeta>; headers: EspnHeaders }> {
+  const url = `${LM_API}/seasons/${seasonId}/players?scoringPeriodId=0&view=kona_player_info`
+  const filter = JSON.stringify({
+    players: {
+      limit: 5000,
+      sortPercOwned: { sortPriority: 1, sortAsc: false },
+    },
+  })
+
+  try {
+    let h = headers
+    let res: { data: unknown }
+    try {
+      res = await axios.get(url, {
+        headers: { ...h, "X-Fantasy-Filter": filter },
+        timeout: 120_000,
+      })
+    } catch (err) {
+      if (!isAuthFailure(err)) throw err
+      h = await buildHeaders(true)
+      res = await axios.get(url, {
+        headers: { ...h, "X-Fantasy-Filter": filter },
+        timeout: 120_000,
+      })
+    }
+
+    const data = res.data
+    const rawEntries: EspnRawPlayerEntry[] = Array.isArray(data)
+      ? (data as EspnRawPlayerEntry[])
+      : ((data as { players?: EspnRawPlayerEntry[] } | null)?.players ?? [])
+
+    const meta: Record<number, PlayerMeta> = {}
+    for (const entry of rawEntries) {
+      const raw = entry.player ?? entry
+      const id = raw.id ?? entry.id
+      if (id == null) continue
+      const position = ESPN_POSITION_BY_ID[raw.defaultPositionId ?? -1] as
+        FantasyPosition | undefined
+      if (!position) continue
+      const team = ESPN_TEAM_BY_ID[raw.proTeamId ?? 0]
+      meta[Number(id)] = {
+        position,
+        nflTeam: team && team !== "FA" ? team : undefined,
+      }
+    }
+    return { meta, headers: h }
+  } catch {
+    return { meta: {}, headers }
+  }
+}
+
+async function writeEnrichedSeasonDraft(
+  cache: SeasonDraftCache,
+  headers: EspnHeaders
+): Promise<{ cache: SeasonDraftCache; headers: EspnHeaders }> {
+  const { meta, headers: h } = await fetchSeasonPlayerMeta(
+    cache.seasonId,
+    headers
+  )
+  const next =
+    Object.keys(meta).length > 0
+      ? { ...cache, picks: applyPlayerMetaToPicks(cache.picks, meta) }
+      : cache
+  await writeSeasonDraft(next)
+  return { cache: next, headers: h }
+}
+
 /** Fetch one completed season; season-scoped first, leagueHistory on 404/miss. */
 export async function fetchAndCacheSeason(
   leagueId: string,
@@ -418,15 +539,13 @@ export async function fetchAndCacheSeason(
   const scoped = await fetchSeasonScoped(leagueId, seasonId, h)
   h = scoped.headers
   if (scoped.cache) {
-    await writeSeasonDraft(scoped.cache)
-    return { cache: scoped.cache, headers: h }
+    return writeEnrichedSeasonDraft(scoped.cache, h)
   }
 
   const hist = await fetchLeagueHistorySeason(leagueId, seasonId, h)
   h = hist.headers
   if (hist.cache) {
-    await writeSeasonDraft(hist.cache)
-    return { cache: hist.cache, headers: h }
+    return writeEnrichedSeasonDraft(hist.cache, h)
   }
 
   return { cache: null, headers: h }
