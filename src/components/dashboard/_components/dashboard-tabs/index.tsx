@@ -19,8 +19,8 @@ const TABS: { id: DashboardTab; label: string; desc: string }[] = [
   },
   {
     id: "opponents",
-    label: "👥 Opponent Rosters",
-    desc: "Roster lists and positional counts of other teams",
+    label: "👥 Opponent Snap",
+    desc: "Live positional counts and short rosters by real team name",
   },
 ]
 

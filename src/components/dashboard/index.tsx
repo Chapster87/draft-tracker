@@ -7,7 +7,7 @@ import { FeaturedRecommendations } from "./_components/featured-recommendations"
 import { WarRoomBoard } from "./_components/war-room-board"
 import { CheatSheet } from "./_components/cheat-sheet"
 import { RosterOptimizer } from "./_components/roster-optimizer"
-import { OpponentRosters } from "./_components/opponent-rosters"
+import { OpponentSnap } from "./_components/opponent-snap"
 import s from "./style.module.css"
 
 export function Dashboard() {
@@ -125,9 +125,10 @@ export function Dashboard() {
               )}
 
               {state.activeTab === "opponents" && (
-                <OpponentRosters
+                <OpponentSnap
                   numTeams={state.numTeams}
                   targetTeamId={state.targetTeamId}
+                  teams={state.teams}
                   getTeamRosterList={state.getTeamRosterList}
                 />
               )}

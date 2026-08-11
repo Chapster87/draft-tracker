@@ -20,6 +20,7 @@ export function useDashboardState() {
   const [isPpr, setIsPpr] = useState(false)
   const [receptionPoints, setReceptionPoints] = useState(0)
   const [numTeams, setNumTeams] = useState(12)
+  const [teams, setTeams] = useState<Record<number, string>>({})
   const [targetTeamId] = useState<number>(1)
 
   const [draftedPicks, setDraftedPicks] = useState<
@@ -88,7 +89,19 @@ export function useDashboardState() {
 
         if (data.teams && typeof data.teams === "object") {
           const teamCount = Object.keys(data.teams).length
-          if (teamCount > 0) setNumTeams(teamCount)
+          if (teamCount > 0) {
+            setNumTeams(teamCount)
+            const next: Record<number, string> = {}
+            for (const [key, value] of Object.entries(
+              data.teams as Record<string, unknown>
+            )) {
+              const id = Number(key)
+              if (!Number.isNaN(id) && typeof value === "string") {
+                next[id] = value
+              }
+            }
+            setTeams(next)
+          }
         }
 
         // ESPN mSettings scoringItems — statId 53 = receptions (PPR)
@@ -255,6 +268,7 @@ export function useDashboardState() {
     isPpr,
     receptionPoints,
     numTeams,
+    teams,
     targetTeamId,
     watchlist,
     activeTab,

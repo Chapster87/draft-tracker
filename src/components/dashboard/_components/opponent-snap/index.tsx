@@ -1,28 +1,36 @@
 import { Player } from "../../../../data/recommendation-engine"
 import s from "./style.module.css"
 
-export interface OpponentRostersProps {
+export interface OpponentSnapProps {
   numTeams: number
   targetTeamId: number
+  teams: Record<number, string>
   getTeamRosterList: (teamId: number) => Player[]
 }
 
-export function OpponentRosters({
+export function OpponentSnap({
   numTeams,
   targetTeamId,
+  teams,
   getTeamRosterList,
-}: OpponentRostersProps) {
+}: OpponentSnapProps) {
+  const teamIds =
+    Object.keys(teams).length > 0
+      ? Object.keys(teams)
+          .map(Number)
+          .sort((a, b) => a - b)
+      : Array.from({ length: numTeams }, (_, idx) => idx + 1)
+
   return (
     <div>
-      <h4 className={s.heading}>Opponent Rosters & Positional Counts</h4>
+      <h4 className={s.heading}>Opponent Snap</h4>
       <p className={s.blurb}>
         Check what your competitors have drafted. Anticipate their needs before
         making your next move!
       </p>
 
       <div className={s.grid}>
-        {Array.from({ length: numTeams }).map((_, idx) => {
-          const id = idx + 1
+        {teamIds.map((id) => {
           const roster = getTeamRosterList(id)
           const counts = {
             QB: 0,
@@ -36,12 +44,13 @@ export function OpponentRosters({
             counts[p.position]++
           })
           const isOurTeam = id === targetTeamId
+          const teamName = teams[id] || `Team ${id}`
 
           return (
             <div key={id} className={isOurTeam ? s.cardOurs : s.card}>
               <div className={s.cardHeader}>
                 <strong className={isOurTeam ? s.nameOurs : s.name}>
-                  {isOurTeam ? "👤 Your Team (Team 1)" : `👥 Team ${id}`}
+                  {isOurTeam ? `👤 ${teamName} (you)` : `👥 ${teamName}`}
                 </strong>
                 <span className={s.pickCount}>{roster.length} Picks</span>
               </div>
