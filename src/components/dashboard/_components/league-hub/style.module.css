@@ -183,3 +183,87 @@
   color: #94a3b8;
   font-style: italic;
 }
+
+.pastDraftsPanel {
+  margin-top: 4px;
+}
+
+.seasonTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.seasonTab,
+.seasonTabActive {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #0f172a;
+}
+
+.seasonTab {
+  color: #94a3b8;
+  border: 1px dashed #cbd5e1;
+  background: transparent;
+}
+
+.seasonTabActive {
+  background: #e2e8f0;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+.pastDraftsHeader {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  color: #334155;
+}
+
+.pickBoard {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.pickTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.pickTable thead tr {
+  text-align: left;
+  background: #f8fafc;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.pickTable th,
+.pickTable td {
+  padding: 6px 10px;
+}
+
+.pickTable th {
+  padding: 8px 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+}
+
+.pickTable tbody tr {
+  border-top: 1px solid #f1f5f9;
+}
+
+.pickOverall {
+  font-weight: 700;
+  color: #0f172a;
+}

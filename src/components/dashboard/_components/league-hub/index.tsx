@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useMemo, useState } from "react"
 import type {
   LeagueSettingsSnapshot,
   LeagueTeam,
@@ -12,12 +13,90 @@ function snakePickForRound(draftSlot: number, round: number, numTeams: number) {
   return round * numTeams - draftSlot + 1
 }
 
+type HistoryPick = {
+  overallPickNumber: number
+  roundId: number
+  roundPickNumber: number
+  teamId: number
+  playerId: number
+  primaryOwner?: string
+  autoDraftTypeId?: number
+  keeper?: boolean
+}
+
+type HistoryTeam = {
+  teamId: number
+  abbrev?: string
+  name?: string
+  primaryOwner: string
+}
+
+type HistoryMember = {
+  id: string
+  displayName?: string
+  firstName?: string
+}
+
+type HistorySeason = {
+  seasonId: number
+  source?: string
+  draft?: {
+    drafted?: boolean
+    type?: string
+    completeDate?: number
+  }
+  teams?: HistoryTeam[]
+  members?: HistoryMember[]
+  picks?: HistoryPick[]
+}
+
+type HistoryResponse = {
+  seasons?: HistorySeason[]
+  error?: string
+  detail?: string
+}
+
+export type HubPlayerInfo = {
+  name: string
+  position?: string
+  team?: string
+}
+
 export interface LeagueHubProps {
   leagueName: string | null
   teams: LeagueTeam[]
   settings: LeagueSettingsSnapshot | null
   targetTeamId: number
   defaultTeamId: number
+  /** Optional ESPN playerId → display info for past-draft pick labels. */
+  players?: Record<number, HubPlayerInfo>
+}
+
+function memberLabel(
+  ownerId: string | undefined,
+  members: HistoryMember[] | undefined
+): string {
+  if (!ownerId) return "—"
+  const m = (members ?? []).find((x) => x.id === ownerId)
+  if (!m) return ownerId.slice(0, 10) + "…"
+  return m.displayName || m.firstName || ownerId.slice(0, 10) + "…"
+}
+
+function teamLabel(team: HistoryTeam | undefined, teamId: number): string {
+  if (!team) return `Team ${teamId}`
+  return team.name || team.abbrev || `Team ${teamId}`
+}
+
+function playerLabel(
+  playerId: number,
+  players: Record<number, HubPlayerInfo> | undefined
+): string {
+  const p = players?.[playerId]
+  if (!p?.name) return `Player ${playerId}`
+  const bits = [p.name]
+  if (p.position) bits.push(p.position)
+  if (p.team) bits.push(p.team)
+  return bits.length > 1 ? `${p.name} (${bits.slice(1).join(" · ")})` : p.name
 }
 
 export function LeagueHub({
@@ -26,10 +105,70 @@ export function LeagueHub({
   settings,
   targetTeamId,
   defaultTeamId,
+  players,
 }: LeagueHubProps) {
   const n = settings?.teamCount || teams.length || 12
   const ordered = teams.slice().sort((a, b) => a.draftSlot - b.draftSlot)
   const you = teams.find((t) => t.id === targetTeamId)
+
+  const [historyStatus, setHistoryStatus] = useState<
+    "loading" | "ready" | "error"
+  >("loading")
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  const [historySeasons, setHistorySeasons] = useState<HistorySeason[]>([])
+  const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      setHistoryStatus("loading")
+      setHistoryError(null)
+      try {
+        const res = await fetch("/api/draft/history?window=default")
+        const data = (await res.json()) as HistoryResponse
+        if (!res.ok) {
+          throw new Error(data.detail || data.error || `HTTP ${res.status}`)
+        }
+        if (cancelled) return
+        const seasons = (data.seasons ?? [])
+          .slice()
+          .sort((a, b) => b.seasonId - a.seasonId)
+        setHistorySeasons(seasons)
+        setSelectedSeasonId((prev) => {
+          if (prev != null && seasons.some((x) => x.seasonId === prev)) {
+            return prev
+          }
+          return seasons[0]?.seasonId ?? null
+        })
+        setHistoryStatus("ready")
+      } catch (err) {
+        if (cancelled) return
+        setHistoryError(err instanceof Error ? err.message : "Failed to load")
+        setHistoryStatus("error")
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const selectedSeason = useMemo(
+    () => historySeasons.find((x) => x.seasonId === selectedSeasonId) ?? null,
+    [historySeasons, selectedSeasonId]
+  )
+
+  const teamById = useMemo(() => {
+    const map = new Map<number, HistoryTeam>()
+    for (const t of selectedSeason?.teams ?? []) map.set(t.teamId, t)
+    return map
+  }, [selectedSeason])
+
+  const picks = useMemo(() => {
+    const list = selectedSeason?.picks ?? []
+    return list
+      .slice()
+      .sort((a, b) => a.overallPickNumber - b.overallPickNumber)
+  }, [selectedSeason])
 
   return (
     <div className={s.root}>
@@ -122,6 +261,109 @@ export function LeagueHub({
                 </article>
               )
             })}
+          </div>
+        )}
+      </section>
+
+      <section className={s.card}>
+        <div className={s.sectionLabel}>Past drafts</div>
+
+        {historyStatus === "loading" ? (
+          <p className={s.empty}>Loading draft history…</p>
+        ) : historyStatus === "error" ? (
+          <p className={s.empty}>Could not load history: {historyError}</p>
+        ) : historySeasons.length === 0 ? (
+          <p className={s.empty}>
+            No completed drafts cached yet. Open this tab once while logged in
+            to lazy-fill from ESPN.
+          </p>
+        ) : (
+          <div className={s.pastDraftsPanel}>
+            <div className={s.seasonTabs} role="tablist" aria-label="Seasons">
+              {historySeasons.map((season) => {
+                const active = season.seasonId === selectedSeasonId
+                const count = season.picks?.length ?? 0
+                return (
+                  <button
+                    key={season.seasonId}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={active ? s.seasonTabActive : s.seasonTab}
+                    onClick={() => setSelectedSeasonId(season.seasonId)}
+                  >
+                    {season.seasonId}
+                    <span className={s.meta}> · {count} picks</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {selectedSeason ? (
+              <>
+                <p className={s.pastDraftsHeader}>
+                  <strong>{selectedSeason.seasonId} draft</strong>
+                  <span className={s.meta}>
+                    {" "}
+                    · {picks.length} picks
+                    {selectedSeason.draft?.type
+                      ? ` · ${selectedSeason.draft.type}`
+                      : ""}
+                    {selectedSeason.source ? ` · ${selectedSeason.source}` : ""}
+                  </span>
+                </p>
+
+                {picks.length === 0 ? (
+                  <p className={s.empty}>No picks in this season file.</p>
+                ) : (
+                  <div className={s.pickBoard}>
+                    <table className={s.pickTable}>
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Rd</th>
+                          <th>Team</th>
+                          <th>Manager</th>
+                          <th>Player</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {picks.map((pick) => {
+                          const team = teamById.get(pick.teamId)
+                          const owner = pick.primaryOwner || team?.primaryOwner
+                          return (
+                            <tr
+                              key={`${selectedSeason.seasonId}-${pick.overallPickNumber}`}
+                            >
+                              <td className={s.pickOverall}>
+                                {pick.overallPickNumber}
+                              </td>
+                              <td className={s.meta}>
+                                {pick.roundId}.{pick.roundPickNumber}
+                              </td>
+                              <td>{teamLabel(team, pick.teamId)}</td>
+                              <td className={s.meta}>
+                                {memberLabel(owner, selectedSeason.members)}
+                              </td>
+                              <td>
+                                {playerLabel(pick.playerId, players)}
+                                {pick.keeper ? (
+                                  <span className={s.meta}> · keeper</span>
+                                ) : null}
+                                {pick.autoDraftTypeId &&
+                                pick.autoDraftTypeId > 0 ? (
+                                  <span className={s.meta}> · auto</span>
+                                ) : null}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            ) : null}
           </div>
         )}
       </section>

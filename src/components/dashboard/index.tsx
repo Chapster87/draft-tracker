@@ -89,6 +89,12 @@ export function Dashboard() {
               settings={state.settingsSnapshot}
               targetTeamId={state.targetTeamId}
               defaultTeamId={state.defaultTeamId}
+              players={Object.fromEntries(
+                state.playerPool.map((p) => [
+                  p.id,
+                  { name: p.name, position: p.position, team: p.team },
+                ])
+              )}
             />
           ) : !hasPlayers ? (
             <div className={s.playersUnavailable}>

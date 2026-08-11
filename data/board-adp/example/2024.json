@@ -1,0 +1,16 @@
+{
+  "seasonId": 2024,
+  "source": "ffc-ppr-12team",
+  "extractedAt": "2026-08-10T00:00:00.000Z",
+  "meta": {
+    "type": "PPR",
+    "teams": 12,
+    "rounds": 15,
+    "total_drafts": 0
+  },
+  "boardAdpByPlayerId": {
+    "1001": 1.4,
+    "1002": 12.3,
+    "1003": 45.7
+  }
+}

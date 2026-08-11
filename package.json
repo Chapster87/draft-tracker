@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "login": "ts-node scripts/login.ts"
+    "login": "ts-node scripts/login.ts",
+    "extract-board-adp": "ts-node --compiler-options \"{\\\"module\\\":\\\"CommonJS\\\",\\\"moduleResolution\\\":\\\"node\\\"}\" scripts/extract-board-adp.ts"
   },
   "dependencies": {
     "axios": "1.7.9",
