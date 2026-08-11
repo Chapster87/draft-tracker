@@ -1,0 +1,77 @@
+{
+  "leagueId": "example",
+  "seasonId": 2024,
+  "fetchedAt": "2026-08-10T00:00:00.000Z",
+  "source": "season-scoped",
+  "draft": {
+    "drafted": true,
+    "completeDate": 1723680000000,
+    "type": "SNAKE",
+    "pickOrder": [1, 2, 3, 4]
+  },
+  "members": [
+    {
+      "id": "{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}",
+      "displayName": "manager_alpha",
+      "firstName": "Alpha"
+    },
+    {
+      "id": "{BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB}",
+      "displayName": "manager_beta",
+      "firstName": "Beta"
+    }
+  ],
+  "teams": [
+    {
+      "teamId": 1,
+      "abbrev": "ALP",
+      "name": "Alpha Squad",
+      "primaryOwner": "{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}",
+      "owners": ["{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}"]
+    },
+    {
+      "teamId": 2,
+      "abbrev": "BET",
+      "name": "Beta Bunch",
+      "primaryOwner": "{BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB}",
+      "owners": ["{BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB}"]
+    }
+  ],
+  "picks": [
+    {
+      "overallPickNumber": 1,
+      "roundId": 1,
+      "roundPickNumber": 1,
+      "teamId": 1,
+      "playerId": 1001,
+      "lineupSlotId": 2,
+      "keeper": false,
+      "autoDraftTypeId": 0,
+      "memberId": "{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}",
+      "primaryOwner": "{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}"
+    },
+    {
+      "overallPickNumber": 2,
+      "roundId": 1,
+      "roundPickNumber": 2,
+      "teamId": 2,
+      "playerId": 1002,
+      "lineupSlotId": 4,
+      "keeper": false,
+      "autoDraftTypeId": 0,
+      "memberId": "{BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB}",
+      "primaryOwner": "{BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB}"
+    },
+    {
+      "overallPickNumber": 3,
+      "roundId": 1,
+      "roundPickNumber": 3,
+      "teamId": 3,
+      "playerId": 1003,
+      "lineupSlotId": 20,
+      "keeper": false,
+      "autoDraftTypeId": 1,
+      "primaryOwner": "{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}"
+    }
+  ]
+}

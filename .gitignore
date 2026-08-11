@@ -35,6 +35,7 @@ yarn-error.log*
 espn-cookies.json
 espn-player-pool.json
 user-draft-preferences.json
+data/draft-history/1560136/
 
 # vercel
 .vercel
