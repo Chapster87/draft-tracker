@@ -5,6 +5,8 @@ import type {
   LeagueSettingsSnapshot,
   LeagueTeam,
 } from "../../../../data/draft-state"
+import type { ManagerTendencyProfile } from "../../../../data/tendencies"
+import { formatTendencyLines } from "./_helpers/format-tendency"
 import s from "./style.module.css"
 
 function snakePickForRound(draftSlot: number, round: number, numTeams: number) {
@@ -118,6 +120,15 @@ export function LeagueHub({
   const [historySeasons, setHistorySeasons] = useState<HistorySeason[]>([])
   const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(null)
 
+  const [tendenciesStatus, setTendenciesStatus] = useState<
+    "loading" | "ready" | "error"
+  >("loading")
+  const [tendenciesError, setTendenciesError] = useState<string | null>(null)
+  const [profilesByManagerId, setProfilesByManagerId] = useState<
+    Record<string, ManagerTendencyProfile>
+  >({})
+  const [tendencySeasonIds, setTendencySeasonIds] = useState<number[]>([])
+
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -145,6 +156,39 @@ export function LeagueHub({
         if (cancelled) return
         setHistoryError(err instanceof Error ? err.message : "Failed to load")
         setHistoryStatus("error")
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      setTendenciesStatus("loading")
+      setTendenciesError(null)
+      try {
+        const res = await fetch("/api/draft/tendencies?window=default")
+        const data = (await res.json()) as {
+          profilesByManagerId?: Record<string, ManagerTendencyProfile>
+          seasonIds?: number[]
+          error?: string
+          detail?: string
+        }
+        if (!res.ok) {
+          throw new Error(data.detail || data.error || `HTTP ${res.status}`)
+        }
+        if (cancelled) return
+        setProfilesByManagerId(data.profilesByManagerId ?? {})
+        setTendencySeasonIds(data.seasonIds ?? [])
+        setTendenciesStatus("ready")
+      } catch (err) {
+        if (cancelled) return
+        setTendenciesError(
+          err instanceof Error ? err.message : "Failed to load"
+        )
+        setTendenciesStatus("error")
       }
     })()
     return () => {
@@ -218,7 +262,14 @@ export function LeagueHub({
 
       <section>
         <div className={s.sectionLabel}>
-          Draft order · scouting cards (A/B/D placeholders)
+          Draft order · scouting cards
+          {tendenciesStatus === "ready" && tendencySeasonIds.length > 0
+            ? ` · ${tendencySeasonIds[0]}–${tendencySeasonIds[tendencySeasonIds.length - 1]}`
+            : ""}
+          {tendenciesStatus === "loading" ? " · loading tendencies…" : ""}
+          {tendenciesStatus === "error"
+            ? ` · tendencies unavailable (${tendenciesError})`
+            : ""}
         </div>
         {ordered.length === 0 ? (
           <p className={s.empty}>Waiting for league teams from ESPN…</p>
@@ -244,19 +295,35 @@ export function LeagueHub({
                   </div>
                   <div className={s.tendencies}>
                     <div className={s.tendencyTitle}>Tendencies</div>
-                    {(["A", "B", "D"] as const).map((key) => (
-                      <div key={key} className={s.tendencyRow}>
-                        <span className={s.tendencyKey}>{key}</span>
-                        <span className={s.tendencyPlaceholder}>
-                          {key === "A"
-                            ? "Early-round mix"
-                            : key === "B"
-                              ? "Reach vs ADP"
-                              : "Late-round habits"}{" "}
-                          — TBD
-                        </span>
-                      </div>
-                    ))}
+                    {tendenciesStatus === "loading" ? (
+                      <div className={s.tendencyPlaceholder}>Loading…</div>
+                    ) : (
+                      formatTendencyLines(
+                        t.primaryOwner
+                          ? profilesByManagerId[t.primaryOwner]
+                          : null
+                      ).map((line) => {
+                        const emptyish =
+                          line.status === "empty" || line.status === "missing"
+                        return (
+                          <div key={line.key} className={s.tendencyRow}>
+                            <span className={s.tendencyKey}>{line.key}</span>
+                            <span
+                              className={
+                                emptyish
+                                  ? s.tendencyEmpty
+                                  : line.status === "partial"
+                                    ? s.tendencyPartial
+                                    : s.tendencyText
+                              }
+                              title={line.title}
+                            >
+                              {line.text}
+                            </span>
+                          </div>
+                        )
+                      })
+                    )}
                   </div>
                 </article>
               )

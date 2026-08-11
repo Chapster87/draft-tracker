@@ -78,7 +78,13 @@ export interface TendencySignalD {
   meanKRound: number | null
   /** Mean round of DST picks. */
   meanDstRound: number | null
-  /** Share of late human positioned picks that are RB. */
+  /** Counts among late human picks with resolved position. */
+  positionCounts: Partial<Record<FantasyPosition, number>>
+  /** Share of scored late human picks (0–1) by position. */
+  positionShare: Partial<Record<FantasyPosition, number>>
+  /** Highest-count late positions first. */
+  topPositions: FantasyPosition[]
+  /** Share of late human positioned picks that are RB (derived). */
   lateRbShare: number | null
   /** Same-season same-NFL-team RB after an earlier RB (human late). */
   handcuffCount: number
@@ -266,6 +272,9 @@ function emptySignalD(eligiblePicks: number): TendencySignalD {
     autoDraftLateRate: eligiblePicks > 0 ? 1 : null,
     meanKRound: null,
     meanDstRound: null,
+    positionCounts: {},
+    positionShare: {},
+    topPositions: [],
     lateRbShare: null,
     handcuffCount: 0,
   }
@@ -291,7 +300,7 @@ function summarizeD(args: {
   autoLatePicks: number
   kRounds: number[]
   dstRounds: number[]
-  lateRbPicks: number
+  latePositions: FantasyPosition[]
   handcuffCount: number
 }): TendencySignalD {
   const {
@@ -301,13 +310,27 @@ function summarizeD(args: {
     autoLatePicks,
     kRounds,
     dstRounds,
-    lateRbPicks,
+    latePositions,
     handcuffCount,
   } = args
 
   if (eligiblePicks <= 0) return emptySignalD(0)
 
   const hasKdTiming = kRounds.length > 0 || dstRounds.length > 0
+
+  const positionCounts: Partial<Record<FantasyPosition, number>> = {}
+  for (const pos of latePositions) {
+    positionCounts[pos] = (positionCounts[pos] ?? 0) + 1
+  }
+  const scoredMix = latePositions.length
+  const positionShare: Partial<Record<FantasyPosition, number>> = {}
+  for (const pos of FANTASY_POSITION_ORDER) {
+    const n = positionCounts[pos]
+    if (n) positionShare[pos] = n / scoredMix
+  }
+  const topPositions = FANTASY_POSITION_ORDER.filter(
+    (pos) => (positionCounts[pos] ?? 0) > 0
+  ).sort((a, b) => (positionCounts[b] ?? 0) - (positionCounts[a] ?? 0))
 
   return {
     status: statusD(eligiblePicks, humanPicks, scoredHumanPicks, hasKdTiming),
@@ -317,7 +340,10 @@ function summarizeD(args: {
     autoDraftLateRate: autoLatePicks / eligiblePicks,
     meanKRound: mean(kRounds),
     meanDstRound: mean(dstRounds),
-    lateRbShare: scoredHumanPicks > 0 ? lateRbPicks / scoredHumanPicks : null,
+    positionCounts,
+    positionShare,
+    topPositions,
+    lateRbShare: scoredMix > 0 ? (positionCounts.RB ?? 0) / scoredMix : null,
     handcuffCount,
   }
 }
@@ -339,7 +365,7 @@ export function computeSignalDByManager(
   const autoLateByManager: Record<string, number> = {}
   const kRoundsByManager: Record<string, number[]> = {}
   const dstRoundsByManager: Record<string, number[]> = {}
-  const lateRbByManager: Record<string, number> = {}
+  const latePositionsByManager: Record<string, FantasyPosition[]> = {}
   const handcuffByManager: Record<string, number> = {}
 
   for (const season of seasons) {
@@ -371,9 +397,7 @@ export function computeSignalDByManager(
           if (pos) {
             scoredHumanByManager[managerId] =
               (scoredHumanByManager[managerId] ?? 0) + 1
-            if (pos === "RB") {
-              lateRbByManager[managerId] = (lateRbByManager[managerId] ?? 0) + 1
-            }
+            ;(latePositionsByManager[managerId] ??= []).push(pos)
           }
         } else {
           autoLateByManager[managerId] = (autoLateByManager[managerId] ?? 0) + 1
@@ -409,7 +433,7 @@ export function computeSignalDByManager(
       autoLatePicks: autoLateByManager[managerId] ?? 0,
       kRounds: kRoundsByManager[managerId] ?? [],
       dstRounds: dstRoundsByManager[managerId] ?? [],
-      lateRbPicks: lateRbByManager[managerId] ?? 0,
+      latePositions: latePositionsByManager[managerId] ?? [],
       handcuffCount: handcuffByManager[managerId] ?? 0,
     })
   }

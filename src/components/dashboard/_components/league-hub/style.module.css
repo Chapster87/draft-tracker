@@ -97,7 +97,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
 }
 
@@ -149,7 +149,7 @@
 .tendencies {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
 }
 
 .tendencyTitle {
@@ -162,13 +162,15 @@
 .tendencyRow {
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: flex-start;
   font-size: 12px;
 }
 
 .tendencyKey {
   width: 18px;
   height: 18px;
+  margin-top: 1px;
+  flex-shrink: 0;
   border-radius: 4px;
   background: #e2e8f0;
   color: #334155;
@@ -180,6 +182,23 @@
 }
 
 .tendencyPlaceholder {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.tendencyText,
+.tendencyPartial,
+.tendencyEmpty {
+  color: #334155;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.tendencyPartial {
+  color: #475569;
+}
+
+.tendencyEmpty {
   color: #94a3b8;
   font-style: italic;
 }

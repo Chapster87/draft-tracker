@@ -25,7 +25,7 @@ const TABS: { id: DashboardTab; label: string; desc: string }[] = [
   {
     id: "hub",
     label: "🏟️ League Hub",
-    desc: "Identity, draft order, settings snapshot, tendency placeholders",
+    desc: "Identity, draft order, settings snapshot, manager scouting cards",
   },
 ]
 
