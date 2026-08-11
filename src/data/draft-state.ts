@@ -18,6 +18,17 @@ export interface LeagueSettingsSnapshot {
   draftType: string
   /** teamIds in round-1 order */
   pickOrder: number[]
+  /** ESPN lineupSlotCounts mapped to engine positions + FLEX/BENCH. */
+  rosterSlots?: {
+    QB: number
+    RB: number
+    WR: number
+    TE: number
+    DST: number
+    K: number
+    FLEX: number
+    BENCH: number
+  }
 }
 
 export interface DraftState {

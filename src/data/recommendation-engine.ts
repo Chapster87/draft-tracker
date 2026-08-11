@@ -21,6 +21,49 @@ export interface LeagueSettings {
   isPpr: boolean
   receptionPoints: number // e.g. 1.0 for Full PPR, 0.5 for Half, 0.0 for Standard
   numTeams: number // default 12
+  /** Starter + flex + bench slot counts (ESPN lineupSlotCounts). */
+  rosterSlots?: RosterSlotCounts
+}
+
+/** ESPN-style roster construction counts used by gaps + need scoring. */
+export interface RosterSlotCounts {
+  QB: number
+  RB: number
+  WR: number
+  TE: number
+  DST: number
+  K: number
+  FLEX: number
+  BENCH: number
+}
+
+/** Classic 1QB / 2RB / 2WR / 1TE / 1FLEX / 1DST / 1K / 6 BENCH. */
+export const DEFAULT_ROSTER_SLOTS: RosterSlotCounts = {
+  QB: 1,
+  RB: 2,
+  WR: 2,
+  TE: 1,
+  DST: 1,
+  K: 1,
+  FLEX: 1,
+  BENCH: 6,
+}
+
+/** Use live counts when ESPN provided any slots; otherwise classic defaults. */
+export function resolveRosterSlots(
+  slots?: RosterSlotCounts | null
+): RosterSlotCounts {
+  if (!slots) return DEFAULT_ROSTER_SLOTS
+  const total =
+    slots.QB +
+    slots.RB +
+    slots.WR +
+    slots.TE +
+    slots.DST +
+    slots.K +
+    slots.FLEX +
+    slots.BENCH
+  return total > 0 ? slots : DEFAULT_ROSTER_SLOTS
 }
 
 // Top NFL Fantasy players representing key positions
@@ -599,34 +642,75 @@ export function getRosterPositions(
   return counts
 }
 
-// Compute a multiplier based on starting lineup needs.
+// Compute a multiplier based on starting lineup needs (pure slots, then FLEX, then bench).
 export function getPositionalNeedMultiplier(
   rosterCounts: Record<string, number>,
-  position: string
+  position: string,
+  rosterSlots: RosterSlotCounts = DEFAULT_ROSTER_SLOTS
 ): number {
-  const current = rosterCounts[position] || 0
-  switch (position) {
-    case "QB":
-      return current === 0 ? 1.3 : 0.3 // High need for first QB, low for backup
-    case "RB":
-      if (current === 0) return 1.5
-      if (current === 1) return 1.3
-      if (current === 2) return 0.9
-      return 0.5
-    case "WR":
-      if (current === 0) return 1.5
-      if (current === 1) return 1.3
-      if (current === 2) return 1.0
-      return 0.6
-    case "TE":
-      return current === 0 ? 1.4 : 0.4
-    case "DST":
-      return current === 0 ? 1.0 : 0.1
-    case "K":
-      return current === 0 ? 0.9 : 0.1
-    default:
-      return 1.0
+  const slots = rosterSlots
+  const count = (pos: string) => rosterCounts[pos] || 0
+
+  const pureRequired =
+    position === "QB" ||
+    position === "RB" ||
+    position === "WR" ||
+    position === "TE" ||
+    position === "DST" ||
+    position === "K"
+      ? slots[position as keyof RosterSlotCounts]
+      : 0
+
+  const current = count(position)
+  const pureFilled = Math.min(current, pureRequired)
+  const pureOpen = Math.max(0, pureRequired - pureFilled)
+
+  // Surplus flex-eligible players after pure RB/WR/TE slots are filled.
+  const flexPool =
+    Math.max(0, count("RB") - slots.RB) +
+    Math.max(0, count("WR") - slots.WR) +
+    Math.max(0, count("TE") - slots.TE)
+  const flexOpen = Math.max(0, slots.FLEX - Math.min(flexPool, slots.FLEX))
+
+  const starterSpots =
+    slots.QB + slots.RB + slots.WR + slots.TE + slots.DST + slots.K + slots.FLEX
+  const totalRostered =
+    count("QB") +
+    count("RB") +
+    count("WR") +
+    count("TE") +
+    count("DST") +
+    count("K")
+  const benchFilled = Math.max(0, totalRostered - starterSpots)
+  const benchOpen = Math.max(0, slots.BENCH - benchFilled)
+
+  const flexEligible =
+    position === "RB" || position === "WR" || position === "TE"
+
+  // 1) Still need a pure starter at this position
+  if (pureOpen > 0) {
+    if (position === "QB") return pureFilled === 0 ? 1.3 : 1.15
+    if (position === "RB" || position === "WR")
+      return pureFilled === 0 ? 1.5 : pureFilled === 1 ? 1.3 : 1.15
+    if (position === "TE") return 1.4
+    if (position === "DST") return 1.0
+    if (position === "K") return 0.9
   }
+
+  // 2) Pure starters full — flex-eligible players can still fill open FLEX
+  if (flexEligible && flexOpen > 0) {
+    return 1.1
+  }
+
+  // 3) Starting lineup (incl. FLEX) full — soft bench depth only
+  if (benchOpen > 0) {
+    if (position === "RB" || position === "WR") return 0.55
+    if (position === "TE" || position === "QB") return 0.4
+    return 0.15 // DST/K depth is almost never worth it early
+  }
+
+  // 4) Roster full
+  return 0.1
 }
 
 // Get the forecast of when the player is likely to go off the board
@@ -730,7 +814,8 @@ export function evaluatePlayers(
 
       const needMultiplier = getPositionalNeedMultiplier(
         rosterCounts,
-        player.position
+        player.position,
+        resolveRosterSlots(leagueSettings.rosterSlots)
       )
       reasonParts.push(`positional need multiplier of ${needMultiplier}x`)
 

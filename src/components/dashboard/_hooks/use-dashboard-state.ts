@@ -220,6 +220,7 @@ export function useDashboardState() {
     isPpr,
     receptionPoints,
     numTeams,
+    rosterSlots: settingsSnapshot?.rosterSlots,
   }
 
   const recommendations = evaluatePlayers(

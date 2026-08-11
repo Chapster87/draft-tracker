@@ -139,6 +139,7 @@ export function Dashboard() {
                   strategy={state.strategy}
                   onEditPlayer={state.handleEditPlayerClick}
                   onToggleWatchlist={state.toggleWatchlist}
+                  rosterSlots={state.settingsSnapshot?.rosterSlots}
                 />
               )}
 

@@ -237,6 +237,17 @@ export async function GET() {
       playoffTeams: typeof playoffTeams === "number" ? playoffTeams : null,
       draftType,
       pickOrder,
+      // Slot ids: 0=QB, 2=RB, 4=WR, 6=TE, 16=DST, 17=K, 23=Flex, 20=Bench
+      rosterSlots: {
+        QB: Number(slotCounts["0"]) || 0,
+        RB: Number(slotCounts["2"]) || 0,
+        WR: Number(slotCounts["4"]) || 0,
+        TE: Number(slotCounts["6"]) || 0,
+        DST: Number(slotCounts["16"]) || 0,
+        K: Number(slotCounts["17"]) || 0,
+        FLEX: Number(slotCounts["23"]) || 0,
+        BENCH: Number(slotCounts["20"]) || 0,
+      },
     }
 
     // 3. Map picks and find current vs. recent
