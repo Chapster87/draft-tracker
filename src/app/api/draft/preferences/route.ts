@@ -10,19 +10,13 @@ import {
 
 const PREFERENCES_PATH = path.join(process.cwd(), "user-draft-preferences.json")
 
-/** Strategy / league prefs only — player overlays live in espn-player-pool.json */
+/** True user prefs only — league scoring/size come from ESPN; player overlays in espn-player-pool.json */
 interface PreferencesData {
   strategy: string
-  isPpr: boolean
-  receptionPoints: number
-  numTeams: number
 }
 
 const DEFAULT_PREFS: PreferencesData = {
   strategy: "BPA",
-  isPpr: true,
-  receptionPoints: 1.0,
-  numTeams: 12,
 }
 
 async function readPreferences(): Promise<PreferencesData> {
@@ -31,9 +25,6 @@ async function readPreferences(): Promise<PreferencesData> {
     const parsed = JSON.parse(data) as Partial<PreferencesData>
     return {
       strategy: parsed.strategy ?? DEFAULT_PREFS.strategy,
-      isPpr: parsed.isPpr ?? DEFAULT_PREFS.isPpr,
-      receptionPoints: parsed.receptionPoints ?? DEFAULT_PREFS.receptionPoints,
-      numTeams: parsed.numTeams ?? DEFAULT_PREFS.numTeams,
     }
   } catch {
     await writePreferences(DEFAULT_PREFS)
@@ -73,13 +64,6 @@ export async function POST(request: Request) {
     const updated: PreferencesData = {
       strategy:
         incoming.strategy !== undefined ? incoming.strategy : current.strategy,
-      isPpr: incoming.isPpr !== undefined ? incoming.isPpr : current.isPpr,
-      receptionPoints:
-        incoming.receptionPoints !== undefined
-          ? incoming.receptionPoints
-          : current.receptionPoints,
-      numTeams:
-        incoming.numTeams !== undefined ? incoming.numTeams : current.numTeams,
     }
 
     await writePreferences(updated)

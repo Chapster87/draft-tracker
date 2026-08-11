@@ -62,10 +62,6 @@ export function Dashboard() {
           onStrategyChange={(next) =>
             state.updatePreference({ strategy: next })
           }
-          isPpr={state.isPpr}
-          receptionPoints={state.receptionPoints}
-          numTeams={state.numTeams}
-          onLeagueChange={(fields) => state.updatePreference(fields)}
           playerName={state.selectedPlayerName}
           editTag={state.editTag}
           editNotes={state.editNotes}

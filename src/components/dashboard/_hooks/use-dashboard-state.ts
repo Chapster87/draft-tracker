@@ -16,9 +16,10 @@ export type PlayerRecommendation = ReturnType<typeof evaluatePlayers>[number]
 
 export function useDashboardState() {
   const [strategy, setStrategy] = useState<StrategyKey>("BPA")
-  const [isPpr, setIsPpr] = useState<boolean>(true)
-  const [receptionPoints, setReceptionPoints] = useState<number>(1.0)
-  const [numTeams, setNumTeams] = useState<number>(12)
+  // League scoring/size are ESPN source-of-truth (not user preferences)
+  const [isPpr, setIsPpr] = useState(false)
+  const [receptionPoints, setReceptionPoints] = useState(0)
+  const [numTeams, setNumTeams] = useState(12)
   const [targetTeamId] = useState<number>(1)
 
   const [draftedPicks, setDraftedPicks] = useState<
@@ -89,6 +90,14 @@ export function useDashboardState() {
           const teamCount = Object.keys(data.teams).length
           if (teamCount > 0) setNumTeams(teamCount)
         }
+
+        // ESPN mSettings scoringItems — statId 53 = receptions (PPR)
+        if (data.scoringRules && typeof data.scoringRules === "object") {
+          const raw = data.scoringRules["53"] ?? data.scoringRules[53] ?? 0
+          const ppr = typeof raw === "number" ? raw : parseFloat(raw) || 0
+          setReceptionPoints(ppr)
+          setIsPpr(ppr > 0)
+        }
       } catch (err) {
         console.error("Failed to sync draft poll:", err)
         if (!cancelled) {
@@ -115,10 +124,6 @@ export function useDashboardState() {
       .then((res) => res.json())
       .then((data) => {
         if (data.strategy) setStrategy(data.strategy as StrategyKey)
-        if (data.isPpr !== undefined) setIsPpr(data.isPpr)
-        if (data.receptionPoints !== undefined)
-          setReceptionPoints(data.receptionPoints)
-        if (data.numTeams !== undefined) setNumTeams(data.numTeams)
         if (data.watchlist) setWatchlist(data.watchlist)
         if (data.customSituations) setCustomSituations(data.customSituations)
       })
@@ -130,9 +135,6 @@ export function useDashboardState() {
   const updatePreference = async (
     fields: Partial<{
       strategy: StrategyKey
-      isPpr: boolean
-      receptionPoints: number
-      numTeams: number
       watchlist: number[]
       customSituations: Record<
         number,
@@ -142,10 +144,6 @@ export function useDashboardState() {
   ) => {
     try {
       if (fields.strategy !== undefined) setStrategy(fields.strategy)
-      if (fields.isPpr !== undefined) setIsPpr(fields.isPpr)
-      if (fields.receptionPoints !== undefined)
-        setReceptionPoints(fields.receptionPoints)
-      if (fields.numTeams !== undefined) setNumTeams(fields.numTeams)
       if (fields.watchlist !== undefined) setWatchlist(fields.watchlist)
       if (fields.customSituations !== undefined)
         setCustomSituations(fields.customSituations)

@@ -1,7 +1,6 @@
 import { Player, StrategyKey } from "../../../../data/recommendation-engine"
 import { DraftSimulator } from "../draft-simulator"
 import { StrategyConfig } from "../strategy-config"
-import { LeagueScoring } from "../league-scoring"
 import { SituationEditor } from "../situation-editor"
 import { TeamRoster } from "../team-roster"
 import s from "./style.module.css"
@@ -16,14 +15,6 @@ export interface SidebarProps {
   onReset: () => void
   strategy: StrategyKey
   onStrategyChange: (strategy: StrategyKey) => void
-  isPpr: boolean
-  receptionPoints: number
-  numTeams: number
-  onLeagueChange: (fields: {
-    isPpr?: boolean
-    receptionPoints?: number
-    numTeams?: number
-  }) => void
   playerName: string | null
   editTag: Player["situationTag"]
   editNotes: string
@@ -44,10 +35,6 @@ export function Sidebar({
   onReset,
   strategy,
   onStrategyChange,
-  isPpr,
-  receptionPoints,
-  numTeams,
-  onLeagueChange,
   playerName,
   editTag,
   editNotes,
@@ -68,16 +55,7 @@ export function Sidebar({
         onAutoDraft={onAutoDraft}
         onReset={onReset}
       />
-      <StrategyConfig
-        strategy={strategy}
-        onStrategyChange={onStrategyChange}
-      />
-      <LeagueScoring
-        isPpr={isPpr}
-        receptionPoints={receptionPoints}
-        numTeams={numTeams}
-        onChange={onLeagueChange}
-      />
+      <StrategyConfig strategy={strategy} onStrategyChange={onStrategyChange} />
       <SituationEditor
         playerName={playerName}
         editTag={editTag}
