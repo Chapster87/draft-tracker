@@ -317,6 +317,28 @@ export async function GET() {
     return NextResponse.json(draftState)
   } catch (error: any) {
     console.error("API Direct Error:", error)
+
+    // Mock draft rooms are ephemeral: a closed room returns LEAGUE_NOT_FOUND_DELETED.
+    // Surface that as an actionable error instead of the generic 502 below.
+    const respData = error.response?.data
+    const leagueGone =
+      JSON.stringify(respData ?? "").includes("LEAGUE_NOT_FOUND_DELETED") ||
+      String(respData?.messages?.[0] ?? "")
+        .toLowerCase()
+        .includes("deleted")
+
+    if (leagueGone) {
+      return NextResponse.json(
+        {
+          error:
+            "League not found or no longer available (e.g., mock draft room closed)",
+          details:
+            "LEAGUE_NOT_FOUND_DELETED — this league ID is likely a mock draft room that has closed. Re-join a mock room and update LEAGUE_ID, or check the value in .env.",
+        },
+        { status: 404 }
+      )
+    }
+
     return NextResponse.json(
       {
         error: "Failed to fetch draft data directly from ESPN API",
