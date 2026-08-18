@@ -1,3 +1,5 @@
+import type { YouCentricBiasResult } from "./recommendation-bias"
+
 export interface Player {
   id: number
   name: string
@@ -737,7 +739,9 @@ export function evaluatePlayers(
     number,
     { tag: Player["situationTag"]; notes: string }
   > = {},
-  playerPool: Player[] = MOCK_PLAYERS
+  playerPool: Player[] = MOCK_PLAYERS,
+  /** Optional light you-centric bias from opponents picking before this seat. */
+  youCentricBias: YouCentricBiasResult | null = null
 ): {
   player: Player & {
     isWatchlisted: boolean
@@ -876,6 +880,26 @@ export function evaluatePlayers(
         player,
         leagueSettings.numTeams
       )
+
+      // Light you-centric bias: opponents picking before this seat's next pick.
+      if (youCentricBias) {
+        const posBias = youCentricBias.positionMultipliers[player.position]
+        if (posBias && posBias.multiplier !== 1) {
+          score *= posBias.multiplier
+          reasonParts.push(
+            `${posBias.reasons.join("; ")} (${posBias.multiplier.toFixed(2)}x)`
+          )
+        }
+        const reach = youCentricBias.reachedPlayers.find(
+          (r) => r.playerId === player.id
+        )
+        if (reach && reach.multiplier !== 1) {
+          score *= reach.multiplier
+          reasonParts.push(
+            `${reach.reasons.join("; ")} (${reach.multiplier.toFixed(2)}x)`
+          )
+        }
+      }
 
       return {
         player,

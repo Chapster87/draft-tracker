@@ -111,6 +111,7 @@ export function Dashboard() {
                     watchlist={state.watchlist}
                     onEditPlayer={state.handleEditPlayerClick}
                     onToggleWatchlist={state.toggleWatchlist}
+                    youCentricBias={state.youCentricBias}
                   />
                 </div>
               )}

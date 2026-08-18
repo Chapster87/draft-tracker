@@ -31,16 +31,15 @@ export function DraftSessionControls() {
   const [info, setInfo] = useState<SessionInfo>({ active: false })
   const [players, setPlayers] = useState<PoolPlayer[]>([])
   const [draftedIds, setDraftedIds] = useState<Set<number>>(new Set())
-  const [teamNames, setTeamNames] = useState<Record<number, string>>({})
   const [query, setQuery] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     const sessionRes = await fetch("/api/draft/session")
-    const session = (await sessionRes.json().catch(() => null)) as
-      | SessionInfo
-      | null
+    const session = (await sessionRes
+      .json()
+      .catch(() => null)) as SessionInfo | null
     setInfo(session ?? { active: false })
     // Only pull the pool while a session is active — idle state never touches
     // the poll route (avoids needless ESPN fetches).
@@ -52,13 +51,8 @@ export function DraftSessionControls() {
       }
       if (Array.isArray(poll?.recentPicks)) {
         setDraftedIds(
-          new Set(
-            poll.recentPicks.map((p: { playerId: number }) => p.playerId)
-          )
+          new Set(poll.recentPicks.map((p: { playerId: number }) => p.playerId))
         )
-      }
-      if (poll?.teams && typeof poll.teams === "object") {
-        setTeamNames(poll.teams as Record<number, string>)
       }
     }
   }, [])
@@ -109,124 +103,109 @@ export function DraftSessionControls() {
     info.status === "running" &&
     (info.mode === "manual" || info.isUserSeat)
 
-  const onClockName =
-    info.active && info.onClockTeamId != null
-      ? teamNames[info.onClockTeamId] ?? `Team ${info.onClockTeamId}`
-      : null
-
   return (
     <div className={s.controls}>
-      <span className={s.label}>Draft session:</span>
+      <div className={s.bar}>
+        <span className={s.label}>Draft session:</span>
 
-      {!info.active ? (
-        <>
-          <button
-            className={s.button}
-            onClick={() => act("start", { mode: "mock" })}
-            disabled={busy}
-          >
-            ▶ Start mock draft
-          </button>
-          <button
-            className={s.button}
-            onClick={() => act("start", { mode: "manual" })}
-            disabled={busy}
-          >
-            ✍ Start manual draft
-          </button>
-        </>
-      ) : (
-        <>
-          <span className={s.status}>
-            {info.mode === "mock" ? "Mock" : "Manual"} draft · pick{" "}
-            {info.nextPick}/{info.totalPicks}
-            {info.status === "paused"
-              ? " · paused"
-              : info.status === "complete"
-                ? " · complete"
-                : onClockName
-                  ? ` · ${onClockName} on clock${
-                      info.isUserSeat ? " (your pick)" : ""
-                    }`
-                  : ""}
-          </span>
-
-          {recordable && (
-            <div className={s.picker}>
-              <input
-                className={s.search}
-                type="search"
-                placeholder="Search undrafted players…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <div className={s.list}>
-                {undrafted.slice(0, 25).map((p) => (
-                  <button
-                    key={p.id}
-                    className={s.player}
-                    onClick={() => act("record", { playerId: p.id })}
-                    disabled={busy}
-                  >
-                    <span className={s.playerName}>{p.name}</span>
-                    <span className={s.playerMeta}>
-                      {p.position} · {p.team} · ADP {p.adp > 0 ? p.adp : "—"}
-                    </span>
-                  </button>
-                ))}
-                {undrafted.length === 0 && (
-                  <span className={s.empty}>No undrafted players</span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {info.status === "running" && (
+        {!info.active ? (
+          <>
             <button
               className={s.button}
-              onClick={() => act("autopick")}
+              onClick={() => act("start", { mode: "mock" })}
               disabled={busy}
             >
-              ⚡ Autopick
+              ▶ Start mock draft
             </button>
-          )}
-
-          {info.status === "paused" ? (
             <button
               className={s.button}
-              onClick={() => act("resume")}
+              onClick={() => act("start", { mode: "manual" })}
               disabled={busy}
             >
-              ▶ Resume
+              ✍ Start manual draft
             </button>
-          ) : info.status === "running" ? (
-            <button
-              className={s.button}
-              onClick={() => act("pause")}
-              disabled={busy}
-            >
-              ⏸ Pause
-            </button>
-          ) : null}
+          </>
+        ) : (
+          <>
+            <span className={s.actions}>
+              {info.status === "running" && (
+                <button
+                  className={s.button}
+                  onClick={() => act("autopick")}
+                  disabled={busy}
+                >
+                  ⚡ Autopick
+                </button>
+              )}
 
-          <button
-            className={s.button}
-            onClick={() => act("reset")}
-            disabled={busy}
-          >
-            ↺ Reset
-          </button>
-          <button
-            className={s.button}
-            onClick={() => act("stop")}
-            disabled={busy}
-          >
-            ■ Stop
-          </button>
-        </>
+              {info.status === "paused" ? (
+                <button
+                  className={s.button}
+                  onClick={() => act("resume")}
+                  disabled={busy}
+                >
+                  ▶ Resume
+                </button>
+              ) : info.status === "running" ? (
+                <button
+                  className={s.button}
+                  onClick={() => act("pause")}
+                  disabled={busy}
+                >
+                  ⏸ Pause
+                </button>
+              ) : null}
+
+              <button
+                className={s.button}
+                onClick={() => act("reset")}
+                disabled={busy}
+              >
+                ↺ Reset
+              </button>
+              <button
+                className={s.button}
+                onClick={() => act("stop")}
+                disabled={busy}
+              >
+                ■ Stop
+              </button>
+            </span>
+          </>
+        )}
+
+        {error && <span className={s.error}>{error}</span>}
+      </div>
+
+      {recordable && (
+        <div className={s.picker}>
+          <input
+            className={s.search}
+            type="search"
+            placeholder="Search undrafted players…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className={s.list}>
+            {undrafted.map((p) => (
+              <button
+                key={p.id}
+                className={s.player}
+                onClick={() => act("record", { playerId: p.id })}
+                disabled={busy}
+              >
+                <span className={s.playerName}>{p.name}</span>
+                <span className={s.playerMeta}>
+                  {p.position} · {p.team} · ADP {p.adp > 0 ? p.adp : "—"}
+                </span>
+              </button>
+            ))}
+            {undrafted.length === 0 && (
+              <span className={s.empty}>No undrafted players</span>
+            )}
+          </div>
+        </div>
       )}
-
-      {error && <span className={s.error}>{error}</span>}
     </div>
   )
 }

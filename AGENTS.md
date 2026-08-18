@@ -14,7 +14,7 @@ Issues are tracked on GitHub using the `gh` CLI. See `docs/agents/issue-tracker.
 - Agent actions and Wayfinder sessions MUST heavily utilize GitHub native sub-issue and blocking tags (`--parent`, `--add-sub-issue`, `--add-blocked-by`, `--add-blocking`).
 - Sub-issues are the preferred method for task decomposition.
 - Always manage the frontier by wiring blocking relationships between tickets.
-- When creating or updating GitHub issues, put title and body content directly in the `gh` invocation (`--body` / `--title`). Do not stage issue text in temp files in the repo.
+- When creating or updating GitHub issues, put title and body content directly in the `gh` invocation (`--body` / `--title`). Do not stage issue text in temp files in the repo. **Exception**: if the body exceeds the shell command-length limit (map bodies grow past it), write the full body to a temp file with the `write_file` tool, pass it via `--body-file`, then delete the temp file immediately afterward. Keep the temp file in a gitignored location and never leave it behind.
 
 ## Domain docs
 

@@ -1,12 +1,14 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   Player,
   StrategyKey,
   LeagueSettings,
   evaluatePlayers,
 } from "../../../data/recommendation-engine"
+import { computeYouCentricBias } from "../../../data/recommendation-bias"
+import type { ManagerTendencyProfile } from "../../../data/tendencies"
 import type {
   LeagueTeam,
   LeagueSettingsSnapshot,
@@ -31,6 +33,9 @@ export function useDashboardState() {
   const [leagueTeams, setLeagueTeams] = useState<LeagueTeam[]>([])
   const [settingsSnapshot, setSettingsSnapshot] =
     useState<LeagueSettingsSnapshot | null>(null)
+  const [profilesByManagerId, setProfilesByManagerId] = useState<
+    Record<string, ManagerTendencyProfile>
+  >({})
   const [leagueName, setLeagueName] = useState<string | null>(null)
   const [defaultTeamId, setDefaultTeamId] = useState<number>(1)
   const [targetTeamId, setTargetTeamIdState] = useState<number>(1)
@@ -184,6 +189,25 @@ export function useDashboardState() {
       )
   }, [])
 
+  // Tendencies feed the you-centric bias; degraded to neutral when unavailable.
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/draft/tendencies?window=default")
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return
+        if (data && typeof data.profilesByManagerId === "object") {
+          setProfilesByManagerId(data.profilesByManagerId)
+        }
+      })
+      .catch((err) =>
+        console.error("Failed to load tendencies for you-centric bias:", err)
+      )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const updatePreference = async (
     fields: Partial<{
       strategy: StrategyKey
@@ -223,6 +247,30 @@ export function useDashboardState() {
     rosterSlots: settingsSnapshot?.rosterSlots,
   }
 
+  const youCentricBias = useMemo(() => {
+    const pickOrder = settingsSnapshot?.pickOrder
+    if (!pickOrder || pickOrder.length === 0) return null
+    const primaryOwnerByTeam: Record<number, string> = {}
+    for (const t of leagueTeams) {
+      if (t.primaryOwner) primaryOwnerByTeam[t.id] = t.primaryOwner
+    }
+    return computeYouCentricBias({
+      currentOverallPick: draftedIds.length + 1,
+      pickOrder,
+      numTeams,
+      targetTeamId,
+      primaryOwnerByTeam,
+      profilesByManagerId,
+    })
+  }, [
+    settingsSnapshot,
+    leagueTeams,
+    numTeams,
+    targetTeamId,
+    draftedIds.length,
+    profilesByManagerId,
+  ])
+
   const recommendations = evaluatePlayers(
     draftedIds,
     targetTeamId,
@@ -231,7 +279,8 @@ export function useDashboardState() {
     leagueSettings,
     watchlist,
     customSituations,
-    playerPool
+    playerPool,
+    youCentricBias
   )
 
   const toggleWatchlist = (id: number) => {
@@ -307,5 +356,6 @@ export function useDashboardState() {
     saveCustomSituation,
     clearSelectedPlayer: () => setSelectedPlayerId(null),
     getTeamRosterList,
+    youCentricBias,
   }
 }

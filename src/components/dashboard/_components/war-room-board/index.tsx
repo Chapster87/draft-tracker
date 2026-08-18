@@ -1,5 +1,6 @@
 import { Player } from "../../../../data/recommendation-engine"
 import { PlayerRecommendation } from "../../_hooks/use-dashboard-state"
+import type { YouCentricBiasResult } from "../../../../data/recommendation-bias"
 import { SITUATION_COLORS } from "../../_static/situation-colors"
 import s from "./style.module.css"
 
@@ -8,6 +9,8 @@ export interface WarRoomBoardProps {
   watchlist: number[]
   onEditPlayer: (player: Player) => void
   onToggleWatchlist: (id: number) => void
+  /** Optional you-centric bias (threat chips for opponents ahead). */
+  youCentricBias: YouCentricBiasResult | null
 }
 
 function positionClass(position: string): string {
@@ -21,12 +24,28 @@ export function WarRoomBoard({
   watchlist,
   onEditPlayer,
   onToggleWatchlist,
+  youCentricBias,
 }: WarRoomBoardProps) {
+  const threatChips = youCentricBias?.opponentsAhead.slice(0, 2) ?? []
+
   return (
     <div>
       <h4 className={s.heading}>
         <span>📊</span> War Room Board & Strategy Evaluator
       </h4>
+      {threatChips.length > 0 ? (
+        <div className={s.chipRow}>
+          <span className={s.chipLabel}>Upcoming threats</span>
+          {threatChips.map((opp) => (
+            <span key={`${opp.teamId}-${opp.pickNumber}`} className={s.chip}>
+              {opp.displayName ?? `Team ${opp.teamId}`} · pick {opp.pickNumber}
+              {opp.likelyPositions.length > 0
+                ? ` · likely ${opp.likelyPositions.join("/")}`
+                : ""}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className={s.tableWrap}>
         <table className={s.table}>
           <thead>
@@ -48,10 +67,7 @@ export function WarRoomBoard({
               const colors = SITUATION_COLORS[p.situationTag || "none"]
 
               return (
-                <tr
-                  key={p.id}
-                  className={isWatch ? s.rowWatch : s.row}
-                >
+                <tr key={p.id} className={isWatch ? s.rowWatch : s.row}>
                   <td className={s.rank}>#{index + 1}</td>
                   <td className={s.td}>
                     <div

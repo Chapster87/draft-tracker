@@ -33,6 +33,17 @@ export default function Home() {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
   const [sessionActive, setSessionActive] = useState(false)
 
+  type SessionInfo = {
+    active: boolean
+    mode?: "mock" | "manual"
+    status?: "idle" | "running" | "paused" | "complete"
+    nextPick?: number
+    totalPicks?: number
+    onClockTeamId?: number | null
+    isUserSeat?: boolean
+  }
+  const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null)
+
   useEffect(() => {
     fetch("/api/draft/status")
       .then((res) => res.json())
@@ -47,8 +58,11 @@ export default function Home() {
     const check = async () => {
       try {
         const res = await fetch("/api/draft/session")
-        const info = await res.json()
-        if (!cancelled) setSessionActive(Boolean(info?.active))
+        const info = (await res.json()) as SessionInfo | null
+        if (!cancelled) {
+          setSessionInfo(info ?? { active: false })
+          setSessionActive(Boolean(info?.active))
+        }
       } catch {
         /* keep previous state */
       }
@@ -63,6 +77,9 @@ export default function Home() {
 
   return (
     <SeatProvider>
+      <div className={s.draftControls}>
+        <DraftSessionControls />
+      </div>
       <main className={s.main}>
         <header className={s.header}>
           <div className={s.headerRow}>
@@ -89,11 +106,30 @@ export default function Home() {
           </div>
         </header>
 
-        {sessionActive && data && <DraftBoard data={data} />}
-
-        <div className={s.draftControls}>
-          <DraftSessionControls />
-        </div>
+        {sessionActive && data && (
+          <>
+            <div className={s.sessionBanner}>
+              <span className={s.sessionBannerLabel}>Draft session:</span>
+              <span className={s.sessionBannerText}>
+                {sessionInfo?.mode === "mock" ? "Mock" : "Manual"} draft · pick{" "}
+                {sessionInfo?.nextPick ?? "—"}/{sessionInfo?.totalPicks ?? "—"}
+                {sessionInfo?.status === "paused"
+                  ? " · paused"
+                  : sessionInfo?.status === "complete"
+                    ? " · complete"
+                    : sessionInfo?.onClockTeamId != null
+                      ? ` · ${
+                          data.teams?.[sessionInfo.onClockTeamId] ??
+                          `Team ${sessionInfo.onClockTeamId}`
+                        } on clock${
+                          sessionInfo.isUserSeat ? " (your pick)" : ""
+                        }`
+                      : ""}
+              </span>
+            </div>
+            <DraftBoard data={data} />
+          </>
+        )}
 
         <section className={s.bottomSection}>
           <div>
