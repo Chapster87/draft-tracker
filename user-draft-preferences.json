@@ -1,6 +1,3 @@
 {
-  "strategy": "BPA",
-  "isPpr": true,
-  "receptionPoints": 1,
-  "numTeams": 12
+  "strategy": "BPA"
 }
