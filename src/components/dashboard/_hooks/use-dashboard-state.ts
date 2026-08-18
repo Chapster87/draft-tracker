@@ -234,39 +234,12 @@ export function useDashboardState() {
     playerPool
   )
 
-  const currentOverallPick = draftedPicks.length + 1
-  const currentRound = Math.ceil(currentOverallPick / numTeams)
-  const activeTeamId = ((currentOverallPick - 1) % numTeams) + 1
-
   const toggleWatchlist = (id: number) => {
     const isWatch = watchlist.includes(id)
     const updatedWatchlist = isWatch
       ? watchlist.filter((x) => x !== id)
       : [...watchlist, id]
     updatePreference({ watchlist: updatedWatchlist })
-  }
-
-  const draftPlayer = (playerId: number, teamId: number = activeTeamId) => {
-    if (draftedIds.includes(playerId)) return
-    setDraftedPicks((prev) => [
-      ...prev,
-      { teamId, playerId, overallPick: prev.length + 1 },
-    ])
-    if (selectedPlayerId === playerId) {
-      setSelectedPlayerId(null)
-    }
-  }
-
-  const autoDraftNext = () => {
-    const available = playerPool.filter((p) => !draftedIds.includes(p.id))
-    if (available.length === 0) return
-    available.sort((a, b) => a.adp - b.adp)
-    draftPlayer(available[0].id)
-  }
-
-  const resetDraft = () => {
-    setDraftedPicks([])
-    setSelectedPlayerId(null)
   }
 
   const handleEditPlayerClick = (p: Player) => {
@@ -325,16 +298,11 @@ export function useDashboardState() {
     selectedPlayerName,
     draftedIds,
     recommendations,
-    currentOverallPick,
-    currentRound,
-    activeTeamId,
     teamRoster,
     playerPool,
     playersLoadState,
     updatePreference,
     toggleWatchlist,
-    autoDraftNext,
-    resetDraft,
     handleEditPlayerClick,
     saveCustomSituation,
     clearSelectedPlayer: () => setSelectedPlayerId(null),

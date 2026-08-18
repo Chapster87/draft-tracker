@@ -1,0 +1,113 @@
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.status {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.button {
+  background: transparent;
+  border: 1px solid #f59e0b;
+  color: #f59e0b;
+  padding: 4px 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.button:hover {
+  background: #f59e0b;
+  color: white;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.search {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  max-width: 320px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  max-width: 320px;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: transparent;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  text-align: left;
+  transition: all 0.2s;
+}
+
+.player:hover {
+  border-color: #f59e0b;
+  background: #fff7ed;
+}
+
+.player:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.playerName {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.playerMeta {
+  font-size: 0.6875rem;
+  color: #64748b;
+}
+
+.empty {
+  font-size: 0.75rem;
+  color: #64748b;
+  padding: 8px 0;
+}
+
+.error {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #dc2626;
+}

@@ -1,3 +1,5 @@
+"use client"
+
 import s from "./style.module.css"
 
 const STAT_MAP: Record<string, { name: string; group: string }> = {
@@ -49,11 +51,11 @@ const STAT_MAP: Record<string, { name: string; group: string }> = {
 
 const IDP_STAT_IDS = new Set(["95", "96", "97", "98", "99", "209"])
 
-interface ScoringInfoProps {
+interface ScoringDropdownProps {
   scoringRules: Record<string, number> | undefined
 }
 
-export function ScoringInfo({ scoringRules }: ScoringInfoProps) {
+export function ScoringDropdown({ scoringRules }: ScoringDropdownProps) {
   if (!scoringRules) return null
 
   const rules = Object.entries(scoringRules)
@@ -78,19 +80,21 @@ export function ScoringInfo({ scoringRules }: ScoringInfoProps) {
   )
 
   return (
-    <div className={s.container}>
-      <h3 className={s.title}>League Scoring Rules</h3>
-      {Object.entries(groups).map(([group, groupRules]) => (
-        <div key={group} className={s.group}>
-          <h4 className={s.groupTitle}>{group}</h4>
-          {groupRules.map((rule, i) => (
-            <div key={i} className={s.rule}>
-              <span>{rule.name}</span>
-              <span className={s.points}>{rule.points} pts</span>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
+    <details className={s.root}>
+      <summary className={s.summary}>Scoring rules</summary>
+      <div className={s.panel}>
+        {Object.entries(groups).map(([group, groupRules]) => (
+          <div key={group} className={s.group}>
+            <h4 className={s.groupTitle}>{group}</h4>
+            {groupRules.map((rule, i) => (
+              <div key={i} className={s.rule}>
+                <span>{rule.name}</span>
+                <span className={s.points}>{rule.points} pts</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </details>
   )
 }

@@ -15,11 +15,18 @@
 
 .bottomSection {
   display: grid;
-  grid-template-columns: 1fr 400px;
+  grid-template-columns: 1fr;
   gap: 32px;
   margin-top: 16px;
   border-top: none;
   padding-top: 0;
+}
+
+.headerTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .header {
@@ -48,6 +55,12 @@
   border: 1px solid #bbf7d0;
   padding: 8px 16px;
   border-radius: 32px;
+}
+
+.draftControls {
+  display: flex;
+  align-items: center;
+  padding: 8px 0 16px;
 }
 
 .pulse {

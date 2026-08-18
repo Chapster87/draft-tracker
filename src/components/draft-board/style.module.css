@@ -1,0 +1,175 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  background: #0f172a;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 32px repeat(var(--cols), minmax(104px, 1fr));
+  gap: 4px;
+  align-items: stretch;
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  font-size: 0.75rem;
+  color: #e2e8f0;
+}
+
+.roundLabel {
+  align-items: center;
+  justify-content: flex-end;
+  font-weight: 700;
+  color: #64748b;
+  background: transparent;
+  border-color: transparent;
+}
+
+.teamCell {
+  justify-content: center;
+  align-items: center;
+  font-weight: 700;
+  color: #f1f5f9;
+  background: #1e293b;
+  border-bottom: 2px solid #475569;
+  border-radius: 6px 6px 0 0;
+}
+
+.youColumn {
+  background: #1e3a8a;
+  border-bottom-color: #3b82f6;
+}
+
+.youCell {
+  box-shadow: inset 3px 0 0 0 rgba(255, 255, 255, 0.55);
+}
+
+.current {
+  justify-content: center;
+  align-items: center;
+  background: #f59e0b;
+  border: 2px solid #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.future {
+  justify-content: center;
+  align-items: center;
+  opacity: 0.45;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.posTag {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  background: rgba(15, 23, 42, 0.35);
+  color: #ffffff;
+  font-size: 0.625rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.nameBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.firstName {
+  font-size: 0.625rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+.lastName {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.posQB {
+  --pos: #3b82f6;
+}
+.posRB {
+  --pos: #22c55e;
+}
+.posWR {
+  --pos: #eab308;
+}
+.posTE {
+  --pos: #f97316;
+}
+.posK {
+  --pos: #a855f7;
+}
+.posDST {
+  --pos: #64748b;
+}
+
+.cell.posQB {
+  background: var(--pos);
+  border-color: var(--pos);
+}
+.cell.posRB {
+  background: var(--pos);
+  border-color: var(--pos);
+}
+.cell.posWR {
+  background: var(--pos);
+  border-color: var(--pos);
+}
+.cell.posTE {
+  background: var(--pos);
+  border-color: var(--pos);
+}
+.cell.posK {
+  background: var(--pos);
+  border-color: var(--pos);
+}
+.cell.posDST {
+  background: var(--pos);
+  border-color: var(--pos);
+}

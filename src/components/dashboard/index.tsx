@@ -50,18 +50,10 @@ export function Dashboard() {
       </div>
       <div className={s.layout}>
         <Sidebar
-          currentRound={state.currentRound}
-          currentOverallPick={state.currentOverallPick}
-          activeTeamId={state.activeTeamId}
           targetTeamId={state.targetTeamId}
           defaultTeamId={state.defaultTeamId}
           leagueTeams={state.leagueTeams}
           onSeatChange={state.setTargetTeamId}
-          isDraftComplete={
-            hasPlayers && state.draftedIds.length >= state.playerPool.length
-          }
-          onAutoDraft={state.autoDraftNext}
-          onReset={state.resetDraft}
           strategy={state.strategy}
           onStrategyChange={(next) =>
             state.updatePreference({ strategy: next })

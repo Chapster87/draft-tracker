@@ -37,6 +37,7 @@ espn-cookies.json
 espn-player-pool.json
 user-draft-preferences.json
 data/draft-history/1560136/
+data/draft-session.json
 
 # board ADP extract (derived tables + PDF cache; overrides stay tracked)
 data/board-adp/*.json

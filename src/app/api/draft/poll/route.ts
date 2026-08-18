@@ -13,6 +13,7 @@ import {
   readPlayerPoolStore,
   saveFetchedPlayerPool,
 } from "../../../../data/player-store"
+import { getSessionDraftState, isDraftSessionActive } from "@data/draft-session"
 
 const PLAYER_POOL_BUFFER = 100
 const DEFAULT_ROSTER_SPOTS = 16
@@ -289,6 +290,13 @@ export async function GET() {
       leagueName,
       defaultTeamId,
       status: "success",
+    }
+  }
+
+  if (await isDraftSessionActive()) {
+    const draftState = await getSessionDraftState()
+    if (draftState) {
+      return NextResponse.json(draftState)
     }
   }
 

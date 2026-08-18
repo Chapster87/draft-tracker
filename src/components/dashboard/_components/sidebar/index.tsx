@@ -1,22 +1,15 @@
 import type { LeagueTeam } from "../../../../data/draft-state"
 import { Player, StrategyKey } from "../../../../data/recommendation-engine"
-import { DraftSimulator } from "../draft-simulator"
 import { StrategyConfig } from "../strategy-config"
 import { SituationEditor } from "../situation-editor"
 import { TeamRoster } from "../team-roster"
 import s from "./style.module.css"
 
 export interface SidebarProps {
-  currentRound: number
-  currentOverallPick: number
-  activeTeamId: number
   targetTeamId: number
   defaultTeamId: number
   leagueTeams: LeagueTeam[]
   onSeatChange: (teamId: number) => void
-  isDraftComplete: boolean
-  onAutoDraft: () => void
-  onReset: () => void
   strategy: StrategyKey
   onStrategyChange: (strategy: StrategyKey) => void
   playerName: string | null
@@ -30,16 +23,10 @@ export interface SidebarProps {
 }
 
 export function Sidebar({
-  currentRound,
-  currentOverallPick,
-  activeTeamId,
   targetTeamId,
   defaultTeamId,
   leagueTeams,
   onSeatChange,
-  isDraftComplete,
-  onAutoDraft,
-  onReset,
   strategy,
   onStrategyChange,
   playerName,
@@ -85,15 +72,6 @@ export function Sidebar({
           {" · "}drives Hub, Opponent Snap, recommendations
         </p>
       </div>
-      <DraftSimulator
-        currentRound={currentRound}
-        currentOverallPick={currentOverallPick}
-        activeTeamId={activeTeamId}
-        targetTeamId={targetTeamId}
-        isDraftComplete={isDraftComplete}
-        onAutoDraft={onAutoDraft}
-        onReset={onReset}
-      />
       <StrategyConfig strategy={strategy} onStrategyChange={onStrategyChange} />
       <SituationEditor
         playerName={playerName}

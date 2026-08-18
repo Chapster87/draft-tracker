@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { useDraftPolling } from "../hooks/useDraftPolling"
-import { ScoringContainer } from "@components/draft-log-container/scoring"
 import { SessionInfo } from "@components/session-info"
+import { DraftSessionControls } from "@components/draft-session-controls"
+import { DraftBoard } from "@components/draft-board"
+import { ScoringDropdown } from "@components/scoring-dropdown"
 import { Dashboard } from "@components/dashboard"
 import { SeatProvider } from "../components/seat-context"
 import s from "./style.module.css"
@@ -29,6 +31,7 @@ export default function Home() {
     error: string | null
   }
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
+  const [sessionActive, setSessionActive] = useState(false)
 
   useEffect(() => {
     fetch("/api/draft/status")
@@ -37,10 +40,31 @@ export default function Home() {
       .catch((err) => console.error("Failed to fetch status:", err))
   }, [data])
 
+  // The draft board only appears while a draft session is running — a stopped
+  // or never-started draft hides it.
+  useEffect(() => {
+    let cancelled = false
+    const check = async () => {
+      try {
+        const res = await fetch("/api/draft/session")
+        const info = await res.json()
+        if (!cancelled) setSessionActive(Boolean(info?.active))
+      } catch {
+        /* keep previous state */
+      }
+    }
+    check()
+    const t = setInterval(check, 2500)
+    return () => {
+      cancelled = true
+      clearInterval(t)
+    }
+  }, [])
+
   return (
     <SeatProvider>
       <main className={s.main}>
-        <div className={s.header}>
+        <header className={s.header}>
           <div className={s.headerRow}>
             <h1 className={s.title}>🏈 NFL Draft Tracker</h1>
 
@@ -58,11 +82,20 @@ export default function Home() {
               </span>
             </div>
           </div>
+          <div className={s.headerTools}>
+            {data && data.scoringRules && (
+              <ScoringDropdown scoringRules={data.scoringRules} />
+            )}
+          </div>
+        </header>
+
+        {sessionActive && data && <DraftBoard data={data} />}
+
+        <div className={s.draftControls}>
+          <DraftSessionControls />
         </div>
 
-        {/* Layout grid removed */}
-
-        <div className={s.bottomSection}>
+        <section className={s.bottomSection}>
           <div>
             <h2
               style={{
@@ -76,17 +109,7 @@ export default function Home() {
             </h2>
             <Dashboard />
           </div>
-
-          <aside>
-            {data && data.scoringRules && (
-              <ScoringContainer
-                data={data}
-                isLoading={isLoading}
-                scoringRules={data.scoringRules}
-              />
-            )}
-          </aside>
-        </div>
+        </section>
       </main>
     </SeatProvider>
   )

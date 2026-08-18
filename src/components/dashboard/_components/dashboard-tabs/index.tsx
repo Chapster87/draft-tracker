@@ -4,8 +4,8 @@ import s from "./style.module.css"
 const TABS: { id: DashboardTab; label: string; desc: string }[] = [
   {
     id: "board",
-    label: "📊 The Draft Board",
-    desc: "Featured Cards + Comprehensive War Room Table",
+    label: "⚔️ War Room",
+    desc: "Featured recommendations + comprehensive war room table",
   },
   {
     id: "cheatSheet",
