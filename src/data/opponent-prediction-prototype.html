@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opponent Pick Prediction — Logic Prototype</title>
+<style>
+  :root {
+    --accent: #1d4ed8;
+    --accent-soft: #e8edfb;
+    --ink: #1c2434;
+    --muted: #5b6472;
+    --line: #e2e6ee;
+    --bg: #fafbfd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 20px 120px;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .proto { font-size: 11px; letter-spacing: .12em; color: #fff; background: var(--accent);
+    border-radius: 4px; padding: 2px 7px; vertical-align: 3px; margin-left: 8px; font-weight: 600; }
+  .q { margin: 6px 0; max-width: 920px; }
+  .note { color: var(--muted); font-size: 13px; max-width: 920px; margin: 4px 0 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .clockhead { font-size: 17px; font-weight: 700; margin-bottom: 2px; }
+  .chip { display: inline-block; border: 1px solid var(--accent); color: var(--accent);
+    background: var(--accent-soft); border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 600; margin-right: 6px; }
+  .conf { font-size: 12px; color: var(--muted); }
+  .small { font-size: 12px; color: var(--muted); }
+  .reason { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; }
+  .projrow { display: flex; gap: 14px; align-items: baseline; margin-top: 4px; flex-wrap: wrap; }
+  .projrow b { font-size: 16px; }
+  .players { margin-top: 8px; }
+  .player { padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 5px; background: #fbfcfe;
+    display: flex; justify-content: space-between; gap: 8px; }
+  .player b { font-weight: 600; }
+  .watch { margin-top: 8px; }
+  .flags { margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tr.onclock td { background: var(--accent-soft); }
+  .board { display: grid; gap: 3px; }
+  .bhead, .brow { display: grid; gap: 3px; grid-template-columns: 34px repeat(12, minmax(44px, 1fr)); }
+  .bcell { border: 1px solid var(--line); border-radius: 5px; padding: 2px 5px; font-size: 11px; min-height: 24px; background: #fff; }
+  .bhead .bcell { background: transparent; border: none; font-weight: 600; color: var(--muted); text-align: center; padding: 0; }
+  .bcell.now { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; color: var(--accent); }
+  .bcell .pkn { color: #aab2c0; margin-right: 3px; }
+  .pos { color: var(--accent); font-weight: 700; font-size: 10px; margin-left: 3px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #1a3fb8; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  select { font: inherit; border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; background: #fff; }
+  .dial { display: flex; align-items: center; gap: 10px; }
+  .dial input { width: 180px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab { border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .step { margin-bottom: 10px; }
+  .step .note { margin: 4px 0 0; font-size: 13px; }
+  .banner { border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 7px 7px 0;
+    padding: 7px 12px; margin-bottom: 16px; font-size: 13.5px; }
+  .logline { font-size: 12.5px; color: var(--muted); margin: 1px 0; }
+  .strip { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>Opponent Pick Prediction<span class="proto">PROTOTYPE</span></h1>
+<p class="q"><strong>The question.</strong> How do we infer each opponent&rsquo;s live draft strategy &mdash; their picks so far vs their A/B/D tendencies and board ADP &mdash; and project their next pick position plus a few likely players, for the draft ticker?</p>
+<p class="q"><strong>How to read this.</strong> The top card is the on-clock seat&rsquo;s live prediction. The table below is every team&rsquo;s strategy tag + projection. The board shows the draft so far. Drive it with the buttons &mdash; every simulated pick uses the picking team&rsquo;s own projection, so you watch predictions play out. The <em>Habit weight</em> dial tunes how strongly historical position habits override roster needs; drag it and watch every projection re-rank.</p>
+<p class="note">Mini-league: 12 teams &times; 9 rounds (108 picks) so the whole draft fits the demo board. Early = rounds 1&ndash;3, late = rounds 6+, middle = 4&ndash;5 (compressed from the real 16-round league&rsquo;s 5/10 cutoffs &mdash; the cutoffs are constants, not the thing being tested). Roster: QB RB RB WR WR TE FLEX DST K. ADP = ESPN-style board rank, 1 = first off the board.</p>
+
+<div class="banner" id="banner"></div>
+
+<div class="grid">
+  <div class="card" id="clockCard">
+    <h2>On the clock</h2>
+    <div id="clockBody"></div>
+  </div>
+  <div class="card">
+    <h2>Model dials</h2>
+    <div class="dial">
+      <label for="habit">Habit weight</label>
+      <input type="range" id="habit" min="0" max="8" step="0.5" value="3">
+      <b id="habitVal">3</b>
+      <span class="small">0 = needs only &middot; 8 = habit rules</span>
+    </div>
+    <p class="reason" style="margin-top:8px">Constants in the module: Reacher tag when live mean reach &ge; +6 picks or history mean reach &ge; +4. Autopilot tag when &ge; 50% of late picks were auto/assistant. Projected-position weights: need = 2/point, habit #1 = dial value.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>All teams &mdash; next pick prediction</h2>
+  <div id="teamsBody"></div>
+</div>
+
+<div class="card">
+  <h2>Draft board</h2>
+  <div id="boardBody"></div>
+</div>
+
+<div class="card">
+  <h2>Free play</h2>
+  <div class="controls" id="controls"></div>
+</div>
+
+<div class="card">
+  <h2>Guided walkthroughs</h2>
+  <div class="tabs" id="tabs"></div>
+  <div id="scenarioBody"></div>
+</div>
+
+<div class="card">
+  <h2>Recent picks</h2>
+  <div id="logBody"></div>
+</div>
+
+<script>
+/* ============================================================================
+   LIFTABLE LOGIC MODULE — opponent pick prediction.
+   Copy this block (up to the divider below) into src/data/opponent-prediction.ts.
+   It is pure: no DOM, no globals, no side effects. Inputs mirror the real
+   codebase shapes — DraftState.players, ManagerTendencyProfile
+   (src/data/tendencies.ts), LeagueSettingsSnapshot.rosterSlots. Must not
+   value-import tendencies.ts (client-bundle constraint from #25) — profiles
+   arrive as data.
+   ========================================================================== */
+
+const POSITIONS = ["QB", "RB", "WR", "TE", "DST", "K"]
+
+// Mini-league round cutoffs (real league: EARLY 5 / LATE 10 — constants, not model).
+const EARLY_ROUNDS_MAX = 3
+const LATE_ROUNDS_MIN = 6
+
+const NEED_WEIGHT = 2
+const HABIT_WEIGHT_SECOND_FRAC = 0.5
+const SCARCITY_EMPTY_PENALTY = 4
+const SCARCITY_LEFT_LOW = 2
+const SCARCITY_LEFT_BONUS = 1
+const REACH_LIVE_THRESHOLD = 6
+const REACH_HISTORY_THRESHOLD = 4
+const REACH_WINDOW_SLACK = 2
+const AUTOPILOT_THRESHOLD = 0.5
+
+function roundOf(pick, numTeams) {
+  return Math.ceil(pick / numTeams)
+}
+
+/** Team on the clock at a given overall pick (snake order). */
+function snakeOwner(pick, pickOrder) {
+  const numTeams = pickOrder.length
+  const round = roundOf(pick, numTeams)
+  const idx = (pick - 1) % numTeams
+  const slot = round % 2 === 1 ? idx + 1 : numTeams - idx
+  return pickOrder[slot - 1]
+}
+
+/** Next overall pick where teamId picks, at or after fromPick. */
+function nextPickForTeam(teamId, fromPick, pickOrder) {
+  const numTeams = pickOrder.length
+  for (let p = Math.max(1, fromPick); p < fromPick + 2 * numTeams + 2; p++) {
+    if (snakeOwner(p, pickOrder) === teamId) return p
+  }
+  return null
+}
+
+function positionCounts(picks, playersById) {
+  const counts = {}
+  for (const pos of POSITIONS) counts[pos] = 0
+  for (const pk of picks) {
+    const pos = playersById[pk.playerId]?.position
+    if (pos) counts[pos] += 1
+  }
+  return counts
+}
+
+/** Position habits that apply at this round (middle rounds: none). */
+function habitPositions(profile, round) {
+  if (!profile) return []
+  if (round <= EARLY_ROUNDS_MAX) return profile.A?.topPositions ?? []
+  if (round >= LATE_ROUNDS_MIN) return profile.D?.topPositions ?? []
+  return []
+}
+
+function rangeLabel(round) {
+  if (round <= EARLY_ROUNDS_MAX) return "early"
+  if (round >= LATE_ROUNDS_MIN) return "late"
+  return "middle"
+}
+
+/** Mean live reach of a team's picks: player.adp - overallPick. */
+function meanReach(picks, playersById) {
+  if (picks.length === 0) return null
+  let sum = 0
+  for (const pk of picks) {
+    const adp = playersById[pk.playerId]?.adp
+    if (adp == null) return null
+    sum += adp - pk.overallPick
+  }
+  return sum / picks.length
+}
+
+/** Highest required-slot deficit position (flex pressure ignored here). */
+function topNeedPosition(counts, slots) {
+  let best = null
+  let bestD = -1
+  for (const pos of POSITIONS) {
+    const req = slots[pos] ?? 0
+    if (req <= 0) continue
+    const d = Math.max(0, req - (counts[pos] ?? 0))
+    if (d > bestD) { best = pos; bestD = d }
+  }
+  return best
+}
+
+/** Ranked projection of a team's next pick position, with reasons. */
+function projectedPosition({ counts, profile, round, slots, players, draftedIds, habitWeight }) {
+  const flexOpen = (slots.FLEX ?? 0) > 0 &&
+    (counts.RB + counts.WR + counts.TE) <
+    (slots.RB ?? 0) + (slots.WR ?? 0) + (slots.TE ?? 0) + (slots.FLEX ?? 0)
+  const habits = habitPositions(profile, round)
+  const availByPos = {}
+  for (const pos of POSITIONS) {
+    availByPos[pos] = players.filter(p => !draftedIds.has(p.id) && p.position === pos).length
+  }
+  const out = []
+  for (const pos of POSITIONS) {
+    let score = 0
+    const reasons = []
+    const req = slots[pos] ?? 0
+    const have = counts[pos] ?? 0
+    if (req > 0) {
+      let d = Math.max(0, req - have)
+      if ((pos === "RB" || pos === "WR" || pos === "TE") && flexOpen) d += 1
+      if (d > 0) { score += d * NEED_WEIGHT; reasons.push("need " + d) }
+    }
+    const hi = habits.indexOf(pos)
+    if (hi === 0) { score += habitWeight; reasons.push("habit #1") }
+    else if (hi === 1) { score += habitWeight * HABIT_WEIGHT_SECOND_FRAC; reasons.push("habit #2") }
+    const nLeft = availByPos[pos]
+    if (nLeft === 0) { score -= SCARCITY_EMPTY_PENALTY; reasons.push("board empty") }
+    else if (nLeft <= SCARCITY_LEFT_LOW) { score += SCARCITY_LEFT_BONUS; reasons.push("only " + nLeft + " left") }
+    out.push({ pos, score, reasons })
+  }
+  out.sort((a, b) => b.score - a.score || POSITIONS.indexOf(a.pos) - POSITIONS.indexOf(b.pos))
+  return out
+}
+
+/** Live strategy tag: picks-so-far vs A/B/D history + board ADP. */
+function strategyTag({ profile, liveReach, round, counts, slots }) {
+  if (!profile) {
+    return { tag: "Unknown", confidence: "LOW", reasons: ["No A/B/D history — needs and board only"] }
+  }
+  const evidence = [profile.A?.status, profile.B?.status, profile.D?.status]
+    .filter(s => s === "ok").length
+  const conf = evidence >= 2 ? "HIGH" : evidence === 1 ? "MEDIUM" : "LOW"
+
+  if (liveReach != null && liveReach >= REACH_LIVE_THRESHOLD) {
+    return { tag: "Reacher", confidence: conf, reasons: ["Live picks avg +" + Math.round(liveReach) + " picks ahead of board ADP"] }
+  }
+  if ((profile.B?.meanReachDelta ?? 0) >= REACH_HISTORY_THRESHOLD) {
+    const reasons = ["History: mean reach +" + profile.B.meanReachDelta +
+      " over " + profile.B.scoredPicks + " scored picks"]
+    if (liveReach != null && liveReach > 0) reasons.push("Live: +" + Math.round(liveReach) + " so far")
+    return { tag: "Reacher", confidence: conf, reasons }
+  }
+  if (round >= LATE_ROUNDS_MIN && (profile.D?.autoDraftLateRate ?? 0) >= AUTOPILOT_THRESHOLD) {
+    return {
+      tag: "On autopilot", confidence: conf,
+      reasons: [Math.round((profile.D.autoDraftLateRate ?? 0) * 100) + "% of late picks were auto/assistant"],
+    }
+  }
+  const habits = habitPositions(profile, round)
+  const topNeed = topNeedPosition(counts, slots)
+  if (habits.length >= 2 && topNeed) {
+    if (habits[0] === topNeed) {
+      return {
+        tag: "Need-driven", confidence: conf,
+        reasons: [habits[0] + "-first habit matches top need (" + topNeed + " deficit)"],
+      }
+    }
+    return {
+      tag: "Habit-driven", confidence: conf,
+      reasons: [habits[0] + "-first habit in " + rangeLabel(round) + " rounds, but top need is " + topNeed],
+    }
+  }
+  return { tag: "Best available", confidence: conf, reasons: ["No habit signal this round — needs and board only"] }
+}
+
+/** Timing flags from D habits (K/DST rounds approaching). */
+function timingFlags({ profile, round, counts }) {
+  const flags = []
+  const D = profile?.D
+  if (!D || round < LATE_ROUNDS_MIN) return flags
+  if (D.meanDstRound && counts.DST === 0 && round >= D.meanDstRound - 2) {
+    flags.push("DST due — historically ~round " + Math.round(D.meanDstRound))
+  }
+  if (D.meanKRound && counts.K === 0 && round >= D.meanKRound - 2) {
+    flags.push("K due — historically ~round " + Math.round(D.meanKRound))
+  }
+  return flags
+}
+
+/** Likely players for the on-clock seat at the projected position. */
+function likelyPlayers({ pos, pickNumber, players, playersById, draftedIds, profile }) {
+  const avail = players
+    .filter(p => !draftedIds.has(p.id) && p.position === pos)
+    .sort((a, b) => a.adp - b.adp)
+  let windowList = avail
+  let note = null
+  const B = profile?.B
+  if (B && (B.meanReachDelta ?? 0) >= 2) {
+    const cap = pickNumber + Math.round(B.meanReachDelta) + REACH_WINDOW_SLACK
+    const inWindow = avail.filter(p => p.adp <= cap)
+    if (inWindow.length >= 1) { windowList = inWindow; note = "Reach window: adp \u2264 " + cap }
+  }
+  const watch = (B?.notableReaches ?? [])
+    .map(r => ({ player: playersById[r.playerId], reachDelta: r.reachDelta }))
+    .filter(o => o.player && !draftedIds.has(o.player.id))
+    .slice(0, 3)
+  const scarcity = avail.length < 3 ? "Only " + avail.length + " " + pos + " left on the board" : null
+  return { top: windowList.slice(0, 3), watch, note, scarcity }
+}
+
+/** Full per-opponent prediction for their next pick. */
+function computeOpponentPrediction({ teamId, pickNumber, pickOrder, picks, players, playersById, slots, profileByTeam, habitWeight }) {
+  const teamPicks = picks.filter(p => p.teamId === teamId)
+  const profile = profileByTeam[teamId] ?? null
+  const round = roundOf(pickNumber, pickOrder.length)
+  const counts = positionCounts(teamPicks, playersById)
+  const draftedIds = new Set(picks.map(p => p.playerId))
+  const liveReach = meanReach(teamPicks, playersById)
+  const projected = projectedPosition({ counts, profile, round, slots, players, draftedIds, habitWeight })
+  const tag = strategyTag({ profile, liveReach, round, counts, slots })
+  const flags = timingFlags({ profile, round, counts })
+  const needs = []
+  for (const pos of POSITIONS) {
+    const req = slots[pos] ?? 0
+    const d = Math.max(0, req - (counts[pos] ?? 0))
+    if (d > 0) needs.push(pos + d)
+  }
+  return { teamId, profile, round, counts, liveReach, projected, tag, flags, needs, topNeed: topNeedPosition(counts, slots) }
+}
+
+/** What the on-clock team will actually take next (used to simulate the draft). */
+function projectPick({ pickNumber, pickOrder, picks, players, playersById, slots, profileByTeam, habitWeight }) {
+  const teamId = snakeOwner(pickNumber, pickOrder)
+  const opp = computeOpponentPrediction({ teamId, pickNumber, pickOrder, picks, players, playersById, slots, profileByTeam, habitWeight })
+  const pos = opp.projected[0].pos
+  const draftedIds = new Set(picks.map(p => p.playerId))
+  const B = opp.profile?.B
+  if (B && (B.meanReachDelta ?? 0) >= 2) {
+    const target = (B.notableReaches ?? [])
+      .map(r => playersById[r.playerId])
+      .find(p => p && p.position === pos && !draftedIds.has(p.id) &&
+        p.adp <= pickNumber + Math.round(B.meanReachDelta) + 5)
+    if (target) return target
+  }
+  const byAdp = players.filter(p => !draftedIds.has(p.id)).sort((a, b) => a.adp - b.adp)
+  return byAdp.find(p => p.position === pos) ?? byAdp[0]
+}
+
+/* ===================== end of liftable module ===================== */
+
+/* ---- fixture: 12 teams, 108 players, A/B/D profiles ---- */
+const MAX_PICKS = 108
+const PICK_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+const ROSTER_SLOTS = { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, DST: 1, K: 1 }
+
+const TEAM_META = {
+  1:  { abbrev: "T1",  managerName: "Nora",  managerId: "nora" },
+  2:  { abbrev: "T2",  managerName: "Leo",   managerId: "leo" },
+  3:  { abbrev: "T3",  managerName: "Dana",  managerId: "dana" },
+  4:  { abbrev: "T4",  managerName: "Alex",  managerId: "alex" },
+  5:  { abbrev: "T5",  managerName: "Casey", managerId: "casey" },
+  6:  { abbrev: "T6",  managerName: "Sam",   managerId: "sam" },
+  7:  { abbrev: "T7",  managerName: "Jamie", managerId: "jamie" },
+  8:  { abbrev: "T8",  managerName: "Robin", managerId: "robin" },
+  9:  { abbrev: "T9",  managerName: "Kai",   managerId: "kai" },
+  10: { abbrev: "T10", managerName: "—",     managerId: "unknown-10" },
+  11: { abbrev: "T11", managerName: "Maya",  managerId: "maya" },
+  12: { abbrev: "T12", managerName: "Quinn", managerId: "quinn" },
+}
+
+const RAW_PLAYERS = [
+  ["Bijan Robinson","RB","ATL"],["Christian McCaffrey","RB","SF"],["CeeDee Lamb","WR","DAL"],
+  ["Tyreek Hill","WR","MIA"],["Justin Jefferson","WR","MIN"],["Breece Hall","RB","NYJ"],
+  ["Jahmyr Gibbs","RB","DET"],["Amon-Ra St. Brown","WR","DET"],["Ja'Marr Chase","WR","CIN"],
+  ["A.J. Brown","WR","PHI"],["Saquon Barkley","RB","PHI"],["Travis Kelce","TE","KC"],
+  ["Marvin Harrison Jr.","WR","ARI"],["Jonathan Taylor","RB","IND"],["Garrett Wilson","WR","NYJ"],
+  ["Puka Nacua","WR","LAR"],["Derrick Henry","RB","BAL"],["Josh Allen","QB","BUF"],
+  ["Davante Adams","WR","LV"],["Jalen Hurts","QB","PHI"],["Sam LaPorta","TE","DET"],
+  ["Patrick Mahomes","QB","KC"],["Isiah Pacheco","RB","KC"],["Drake London","WR","ATL"],
+  ["Lamar Jackson","QB","BAL"],["Travis Etienne","RB","JAX"],["Deebo Samuel","WR","SF"],
+  ["Joe Burrow","QB","CIN"],["Josh Jacobs","RB","GB"],["Chris Olave","WR","NO"],
+  ["Mark Andrews","TE","BAL"],["Kenneth Walker","RB","SEA"],["Brandon Aiyuk","WR","SF"],
+  ["C.J. Stroud","QB","HOU"],["Trey McBride","TE","ARI"],["Jaylen Waddle","WR","MIA"],
+  ["James Cook","RB","BUF"],["George Kittle","TE","SF"],["Rhamondre Stevenson","RB","NE"],
+  ["DK Metcalf","WR","SEA"],["Dalton Kincaid","TE","BUF"],["Anthony Richardson","QB","IND"],
+  ["Tee Higgins","WR","CIN"],["Aaron Jones","RB","MIN"],["Michael Pittman Jr.","WR","IND"],
+  ["Tony Pollard","RB","TEN"],["Brock Purdy","QB","SF"],["Cooper Kupp","WR","LAR"],
+  ["David Montgomery","RB","DET"],["Kyle Pitts","TE","ATL"],["DeVonta Smith","WR","PHI"],
+  ["Rachaad White","RB","TB"],["George Pickens","WR","PIT"],["Najee Harris","RB","PIT"],
+  ["Zay Flowers","WR","BAL"],["Evan Engram","TE","JAX"],["Baltimore DST","DST","BAL"],
+  ["Dallas DST","DST","DAL"],["Harrison Butker","K","KC"],["Justin Tucker","K","BAL"],
+  ["Kyler Murray","QB","ARI"],["Austin Ekeler","RB","WAS"],["Amari Cooper","WR","CLE"],
+  ["Dak Prescott","QB","DAL"],["Joe Mixon","RB","CIN"],["Keenan Allen","WR","CHI"],
+  ["Cole Kmet","TE","CHI"],["Tyler Lockett","WR","SEA"],["James Conner","RB","ARI"],
+  ["Christian Kirk","WR","JAX"],["Javonte Williams","RB","DEN"],["Diontae Johnson","WR","CAR"],
+  ["De'Von Achane","RB","MIA"],["Courtland Sutton","WR","DEN"],["D'Andre Swift","RB","CHI"],
+  ["Jerry Jeudy","WR","CLE"],["Alvin Kamara","RB","NO"],["Jaxon Smith-Njigba","WR","SEA"],
+  ["Pat Freiermuth","TE","PIT"],["Calvin Ridley","WR","TEN"],["Tua Tagovailoa","QB","MIA"],
+  ["Mike Evans","WR","TB"],["Tyjae Spears","RB","TEN"],["Marquise Brown","WR","KC"],
+  ["Jordan Love","QB","GB"],["Jordan Addison","WR","MIN"],["Jared Goff","QB","DET"],
+  ["Romeo Doubs","WR","GB"],["Matthew Stafford","QB","LAR"],["Rashid Shaheed","WR","NO"],
+  ["Geno Smith","QB","SEA"],["Josh Downs","WR","IND"],["San Francisco DST","DST","SF"],
+  ["Philadelphia DST","DST","PHI"],["Evan McPherson","K","CIN"],["Tyler Bass","K","BUF"],
+  ["Jerome Ford","RB","CLE"],["Chase Brown","RB","CIN"],["Demario Douglas","WR","NE"],
+  ["Dalton Schultz","TE","HOU"],["Tyler Boyd","WR","CIN"],["Russell Wilson","QB","PIT"],
+  ["Zay Jones","WR","JAX"],["Taysom Hill","TE","NO"],["Wan'Dale Robinson","WR","NYG"],
+  ["Robert Woods","WR","HOU"],["Buffalo DST","DST","BUF"],["Jake Moody","K","SF"],
+]
+const PLAYERS = RAW_PLAYERS.map(([name, position, team], i) => ({
+  id: i + 1, name, position, team, adp: i + 1,
+}))
+const PLAYERS_BY_ID = {}
+for (const p of PLAYERS) PLAYERS_BY_ID[p.id] = p
+
+function balancedProfile(managerId, aTop, dTop) {
+  return {
+    managerId,
+    A: { status: "ok", topPositions: aTop, positionShare: { [aTop[0]]: 0.5, [aTop[1]]: 0.35 } },
+    B: { status: "ok", eligiblePicks: 44, scoredPicks: 40, meanReachDelta: 0, meanEarlyRoundReachDelta: 0, notableReaches: [] },
+    D: { status: "ok", autoDraftLateRate: 0.1, meanKRound: 7.6, meanDstRound: 7.4, topPositions: dTop, lateRbShare: 0.45 },
+  }
+}
+const PROFILES_BY_MANAGER = {
+  nora:  balancedProfile("nora",  ["RB", "WR"], ["RB", "WR"]),
+  leo:   balancedProfile("leo",   ["WR", "RB"], ["WR", "RB"]),
+  alex:  balancedProfile("alex",  ["RB", "WR"], ["RB", "WR"]),
+  sam:   balancedProfile("sam",   ["RB", "WR"], ["RB", "WR"]),
+  jamie: balancedProfile("jamie", ["WR", "RB"], ["WR", "RB"]),
+  kai:   balancedProfile("kai",   ["RB", "WR"], ["RB", "WR"]),
+  maya:  balancedProfile("maya",  ["RB", "WR"], ["RB", "WR"]),
+  quinn: balancedProfile("quinn", ["WR", "RB"], ["WR", "RB"]),
+  dana: {
+    managerId: "dana",
+    A: { status: "ok", topPositions: ["WR", "RB"], positionShare: { WR: 0.45, RB: 0.35 } },
+    B: { status: "ok", eligiblePicks: 44, scoredPicks: 40, meanReachDelta: 6, meanEarlyRoundReachDelta: 7,
+      notableReaches: [{ playerId: 13, reachDelta: 9 }] }, // Marvin Harrison Jr.
+    D: { status: "ok", autoDraftLateRate: 0.05, meanKRound: 7.8, meanDstRound: 7.6, topPositions: ["RB", "WR"], lateRbShare: 0.5 },
+  },
+  casey: {
+    managerId: "casey",
+    A: { status: "ok", topPositions: ["WR", "WR", "RB"], positionShare: { WR: 0.55, RB: 0.15 } },
+    B: { status: "ok", eligiblePicks: 44, scoredPicks: 40, meanReachDelta: 1, meanEarlyRoundReachDelta: 0, notableReaches: [] },
+    D: { status: "ok", autoDraftLateRate: 0.2, meanKRound: 7.7, meanDstRound: 7.5, topPositions: ["RB", "WR"], lateRbShare: 0.6 },
+  },
+  robin: {
+    managerId: "robin",
+    A: { status: "ok", topPositions: ["RB", "WR"], positionShare: { RB: 0.5, WR: 0.35 } },
+    B: { status: "ok", eligiblePicks: 44, scoredPicks: 40, meanReachDelta: 0, meanEarlyRoundReachDelta: 0, notableReaches: [] },
+    D: { status: "ok", autoDraftLateRate: 0.8, meanKRound: 7.5, meanDstRound: 7.2, topPositions: ["RB", "WR"], lateRbShare: 0.5 },
+  },
+}
+const PROFILES_BY_TEAM = {}
+for (const [teamId, meta] of Object.entries(TEAM_META)) {
+  PROFILES_BY_TEAM[Number(teamId)] = PROFILES_BY_MANAGER[meta.managerId] ?? null
+}
+
+/* ---- demo shell: state, actions, render (throwaway) ---- */
+let state = {
+  picks: [],
+  habitWeight: 3,
+  lastAction: "Draft reset — everything below re-renders after every action.",
+  scenarioId: null,
+  doneSteps: {},
+}
+
+function currentPickNumber() { return state.picks.length + 1 }
+function draftedIds() { return new Set(state.picks.map(p => p.playerId)) }
+function isDone() { return state.picks.length >= MAX_PICKS }
+
+function playerName(p) { return p ? p.name + " (" + p.position + " \u00b7 " + p.team + ")" : "?" }
+function teamLabel(teamId) {
+  const m = TEAM_META[teamId]
+  return m.managerName !== "\u2014" ? m.managerName : m.abbrev
+}
+
+function recordPick(teamId, player, source) {
+  state.picks.push({ overallPick: state.picks.length + 1, teamId, playerId: player.id })
+  state.lastAction = source + ": " + teamLabel(teamId) + " took " + playerName(player) +
+    " at pick " + state.picks.length
+}
+
+function advancePick() {
+  if (isDone()) return
+  const pickNumber = currentPickNumber()
+  const player = projectPick({
+    pickNumber, pickOrder: PICK_ORDER, picks: state.picks,
+    players: PLAYERS, playersById: PLAYERS_BY_ID, slots: ROSTER_SLOTS,
+    profileByTeam: PROFILES_BY_TEAM, habitWeight: state.habitWeight,
+  })
+  recordPick(snakeOwner(pickNumber, PICK_ORDER), player, "Simulated pick")
+}
+
+function advanceTo(pickNumber) {
+  while (!isDone() && currentPickNumber() < pickNumber) advancePick()
+}
+
+function undoPick() {
+  if (state.picks.length === 0) return
+  const last = state.picks.pop()
+  state.lastAction = "Undid pick " + (state.picks.length + 1) + " (" + teamLabel(last.teamId) + ")"
+}
+
+function resetDraft() {
+  state.picks = []
+  state.lastAction = "Draft reset"
+}
+
+function forcePick(teamId, player) {
+  if (isDone()) return
+  recordPick(teamId, player, "Forced pick")
+}
+
+/* ---- render ---- */
+function predictionFor(teamId, pickNumber) {
+  return computeOpponentPrediction({
+    teamId, pickNumber, pickOrder: PICK_ORDER, picks: state.picks,
+    players: PLAYERS, playersById: PLAYERS_BY_ID, slots: ROSTER_SLOTS,
+    profileByTeam: PROFILES_BY_TEAM, habitWeight: state.habitWeight,
+  })
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) }
+
+function renderClock() {
+  const pickNumber = currentPickNumber()
+  const done = isDone()
+  const teamId = done ? null : snakeOwner(pickNumber, PICK_ORDER)
+  const el = document.getElementById("clockBody")
+  if (done) { el.innerHTML = "<p>Draft complete — all " + MAX_PICKS + " picks recorded.</p>"; return }
+
+  const opp = predictionFor(teamId, pickNumber)
+  const proj = opp.projected[0]
+  const lp = likelyPlayers({
+    pos: proj.pos, pickNumber, players: PLAYERS, playersById: PLAYERS_BY_ID,
+    draftedIds: draftedIds(), profile: opp.profile,
+  })
+  const availStrip = {}
+  for (const pos of POSITIONS) {
+    availStrip[pos] = PLAYERS.filter(p => !draftedIds().has(p.id) && p.position === pos).length
+  }
+
+  let html = "<div class='clockhead'>Pick " + pickNumber + " &middot; Round " + opp.round +
+    " &middot; " + escapeHtml(teamLabel(teamId)) + " (T" + teamId + ") is on the clock</div>"
+  html += "<div style='margin:6px 0'><span class='chip'>" + escapeHtml(opp.tag.tag) + "</span>" +
+    "<span class='conf'>confidence " + escapeHtml(opp.tag.confidence) + "</span></div>"
+  for (const r of opp.tag.reasons) html += "<p class='reason'>" + escapeHtml(r) + "</p>"
+
+  html += "<div class='projrow'><span class='small'>Projected next pick</span><b>" + proj.pos +
+    "</b><span class='small'>score " + proj.score + "</span></div>"
+  html += "<div class='projrow'>" + opp.projected.slice(0, 3).map(p =>
+    "<span class='small'>" + p.pos + " (" + p.score + ")</span>").join(" ") + "</div>"
+  html += "<p class='reason'>" + escapeHtml(proj.reasons.join(" \u00b7 ")) + "</p>"
+
+  html += "<div class='players'><div class='small'><strong>Likely players</strong></div>"
+  if (lp.top.length === 0) html += "<p class='reason'>No " + proj.pos + " left on the board.</p>"
+  for (const p of lp.top) {
+    html += "<div class='player'><b>" + escapeHtml(p.name) + "</b><span class='small'>" +
+      p.position + " \u00b7 " + p.team + " \u00b7 adp " + p.adp + "</span></div>"
+  }
+  if (lp.note) html += "<p class='reason'>" + escapeHtml(lp.note) + "</p>"
+  if (lp.scarcity) html += "<p class='reason'>" + escapeHtml(lp.scarcity) + "</p>"
+  if (lp.watch.length > 0) {
+    html += "<div class='watch'><span class='small'><strong>Historical reach targets still on the board:</strong></span> " +
+      lp.watch.map(o => escapeHtml(o.player.name) + " <span class='small'>(+~" + o.reachDelta + " rds)</span>").join(" \u00b7 ") + "</div>"
+  }
+  html += "</div>"
+
+  if (opp.flags.length > 0) {
+    html += "<div class='flags'><span class='small'><strong>Timing flags:</strong></span> " +
+      opp.flags.map(escapeHtml).join(" \u00b7 ") + "</div>"
+  }
+
+  html += "<div class='strip' style='margin-top:10px'><span class='small'><strong>Left on board:</strong></span> " +
+    POSITIONS.map(pos => pos + " " + availStrip[pos]).join(" \u00b7 ") + "</div>"
+  html += "<p class='reason'>Needs: " + (opp.needs.length ? opp.needs.join(" \u00b7 ") : "required slots full") +
+    " &middot; Live reach: " + (opp.liveReach == null ? "\u2014" : (opp.liveReach > 0 ? "+" : "") + Math.round(opp.liveReach)) + "</p>"
+
+  el.innerHTML = html
+}
+
+function renderTeams() {
+  const pickNumber = currentPickNumber()
+  const onClock = isDone() ? null : snakeOwner(pickNumber, PICK_ORDER)
+  let rows = ""
+  for (const teamId of PICK_ORDER) {
+    const nextPick = nextPickForTeam(teamId, pickNumber, PICK_ORDER)
+    const opp = nextPick ? predictionFor(teamId, nextPick) : null
+    const meta = TEAM_META[teamId]
+    const cls = teamId === onClock ? " class='onclock'" : ""
+    rows += "<tr" + cls + ">"
+    rows += "<td><b>" + escapeHtml(teamLabel(teamId)) + "</b> <span class='small'>T" + teamId + "</span></td>"
+    if (!opp) {
+      rows += "<td colspan='5' class='small'>draft complete</td></tr>"
+      continue
+    }
+    rows += "<td>" + escapeHtml(opp.tag.tag) + " <span class='conf'>" + escapeHtml(opp.tag.confidence) + "</span></td>"
+    rows += "<td>pick " + nextPick + "</td>"
+    rows += "<td><b>" + opp.projected[0].pos + "</b> <span class='small'>(" + opp.projected[0].score + ")</span><br>" +
+      "<span class='reason'>" + escapeHtml(opp.projected[0].reasons.join(" \u00b7 ")) + "</span></td>"
+    rows += "<td>" + (opp.needs.length ? opp.needs.join(" \u00b7 ") : "\u2014") + "</td>"
+    rows += "<td>" + (opp.liveReach == null ? "\u2014" : (opp.liveReach > 0 ? "+" : "") + Math.round(opp.liveReach)) + "</td>"
+    rows += "</tr>"
+  }
+  document.getElementById("teamsBody").innerHTML =
+    "<table><thead><tr><th>Team</th><th>Strategy tag</th><th>Next</th><th>Projected position</th><th>Needs</th><th>Live reach</th></tr></thead><tbody>" +
+    rows + "</tbody></table>"
+}
+
+function renderBoard() {
+  const draftedByOverall = new Map(state.picks.map(p => [p.overallPick, p]))
+  const current = currentPickNumber()
+  const n = PICK_ORDER.length
+  let html = "<div class='board'>"
+  html += "<div class='bhead'><span class='bcell'>Rd</span>" +
+    PICK_ORDER.map(t => "<span class='bcell'>" + escapeHtml(teamLabel(t)) + "</span>").join("") + "</div>"
+  for (let round = 1; round <= MAX_PICKS / n; round++) {
+    html += "<div class='brow'><span class='bcell'>" + round + "</span>"
+    for (let slot = 1; slot <= n; slot++) {
+      const overall = (round - 1) * n + (round % 2 === 1 ? slot : n - slot + 1)
+      const pk = draftedByOverall.get(overall)
+      const p = pk ? PLAYERS_BY_ID[pk.playerId] : null
+      const isNow = overall === current && !pk
+      const cls = isNow ? "bcell now" : "bcell"
+      const lastName = p ? (p.name.includes(" ") ? p.name.split(" ").pop() : p.name) : ""
+      html += "<span class='" + cls + "' title='Pick " + overall + "'>" +
+        (isNow ? "NOW" : p ? "<span class='pkn'>" + overall + "</span>" + escapeHtml(lastName) +
+          "<span class='pos'>" + p.position + "</span>" : "&nbsp;") + "</span>"
+    }
+    html += "</div>"
+  }
+  html += "</div>"
+  document.getElementById("boardBody").innerHTML = html
+}
+
+function renderLog() {
+  const recent = state.picks.slice(-8)
+  const html = recent.length === 0
+    ? "<p class='small'>No picks yet.</p>"
+    : recent.map(pk => {
+        const p = PLAYERS_BY_ID[pk.playerId]
+        return "<div class='logline'>" + pk.overallPick + " \u00b7 " + escapeHtml(teamLabel(pk.teamId)) +
+          ": " + escapeHtml(p ? p.name : "?") + " <span class='pos'>" + (p ? p.position : "") + "</span></div>"
+      }).join("")
+  document.getElementById("logBody").innerHTML = html
+}
+
+function renderControls() {
+  const done = isDone()
+  const available = PLAYERS.filter(p => !draftedIds().has(p.id))
+  const teamOptions = PICK_ORDER.map(t =>
+    "<option value='" + t + "'>T" + t + " \u00b7 " + escapeHtml(teamLabel(t)) + "</option>").join("")
+  const playerOptions = available.map(p =>
+    "<option value='" + p.id + "'>" + escapeHtml(p.name) + " (" + p.position + ", adp " + p.adp + ")</option>").join("")
+  document.getElementById("controls").innerHTML =
+    "<button id='adv1' class='primary' " + (done ? "disabled" : "") + ">Advance 1 pick</button>" +
+    "<button id='adv5' " + (done ? "disabled" : "") + ">Advance 5 picks</button>" +
+    "<button id='undo' " + (state.picks.length === 0 ? "disabled" : "") + ">Undo last pick</button>" +
+    "<button id='reset'>Reset draft</button>" +
+    "<select id='fteam'>" + teamOptions + "</select>" +
+    "<select id='fplayer'>" + playerOptions + "</select>" +
+    "<button id='force' " + (done ? "disabled" : "") + ">Record pick for team</button>"
+
+  const adv1 = document.getElementById("adv1")
+  const adv5 = document.getElementById("adv5")
+  const undo = document.getElementById("undo")
+  const reset = document.getElementById("reset")
+  const force = document.getElementById("force")
+  const fteam = document.getElementById("fteam")
+  const fplayer = document.getElementById("fplayer")
+  adv1.onclick = () => { advancePick(); afterAction() }
+  adv5.onclick = () => { for (let i = 0; i < 5; i++) advancePick(); afterAction() }
+  undo.onclick = () => { undoPick(); afterAction() }
+  reset.onclick = () => { resetDraft(); afterAction() }
+  force.onclick = () => {
+    const p = PLAYERS_BY_ID[Number(fplayer.value)]
+    forcePick(Number(fteam.value), p)
+    afterAction()
+  }
+}
+
+/* ---- scenarios ---- */
+const SCENARIOS = [
+  {
+    id: "balanced", name: "1 \u00b7 Balanced mid-draft",
+    intro: "A steady manager (Alex, T4) with clear needs and a normal A/B/D history. Watch the tag stay need-driven and the projection track real holes through the early rounds, then fall back to pure needs in the middle rounds.",
+    steps: [
+      { label: "Advance 16 picks (Alex has picked twice)", run: () => advanceTo(16),
+        note: "Alex's round-1 and round-2 picks: RB-first habit matches the top need, so the tag reads \"Need-driven\" with HIGH confidence. Both picks should be RBs." },
+      { label: "Advance to pick 28 (Alex on the clock, round 3)", run: () => advanceTo(28),
+        note: "Still early (round 3 \u2264 3), so the A habit applies. Alex has RB2 \u00b7 WR0 \u00b7 TE0 \u00b7 QB0 — projection should be WR (WR need 3 points beats RB 2-point flex pressure)." },
+      { label: "Advance to pick 40 (Alex on the clock, round 4)", run: () => advanceTo(40),
+        note: "Round 4 is a middle round — no habit signal by design. The tag drops to \"Best available\" and the projection is pure needs. Is that the behavior you want in the middle of a draft?" },
+    ],
+  },
+  {
+    id: "reacher", name: "2 \u00b7 The reacher",
+    intro: "Dana (T3) has a history of drafting players well before their board ADP — mean reach +6, and Marvin Harrison Jr. is a known reach target. Watch the model flag it live and skew the likely-players list into the reach window.",
+    steps: [
+      { label: "Advance 2 picks (Dana on the clock at pick 3)", run: () => advanceTo(3),
+        note: "Dana projects WR (WR-first A habit). The likely-players list should open a reach window (adp \u2264 3 + 6 + 2 = 11... check the note under the list) and flag M. Harrison Jr. as a historical reach target still on the board." },
+      { label: "Advance 1 pick — Dana picks", run: () => advanceTo(4),
+        note: "Dana's simulated pick should be their reach target, M. Harrison Jr., ~10 picks before board ADP. The tag flips to \"Reacher\" with the live reach reason. Is +6 the right live threshold?" },
+      { label: "Advance to pick 15 (Dana's round-2 pick)", run: () => advanceTo(15),
+        note: "If Dana then takes a normal pick, live mean reach drops — but the tag should stay \"Reacher\" off the history signal (+6). Watch the reasons: history vs live." },
+    ],
+  },
+  {
+    id: "zerorb", name: "3 \u00b7 Zero-RB habit vs need",
+    intro: "Casey (T5) is a WR-first manager who has ignored RBs historically. At the default habit weight the model is need-driven, so it projects RB once the RB deficit grows. Turn the habit weight up and watch the projection flip — which weight feels right is the question.",
+    steps: [
+      { label: "Advance 28 picks (Casey has WR \u00b7 WR, zero RB)", run: () => advanceTo(29),
+        note: "Casey's A habit is WR-first but the RB deficit (2 + flex) outweighs it at habit weight 3 — the projection is RB. In other words, the default model can't express zero-RB at all. Is that wrong?" },
+      { label: "Set habit weight to 5", run: () => { state.habitWeight = 5; document.getElementById("habit").value = 5; },
+        note: "At habit 5 the WR projection wins (habit #1 = 5 beats the RB need gap). Every team's projection re-ranks with the dial — it's a global model knob, not per-manager." },
+      { label: "Advance 1 pick — Casey picks", run: () => advanceTo(30),
+        note: "Casey takes a third WR. Tag reads \"Habit-driven\" with the reason 'WR-first habit in early rounds, but top need is RB'. This is the tension the dial explores." },
+    ],
+  },
+  {
+    id: "autopilot", name: "4 \u00b7 Autopilot in late rounds",
+    intro: "Robin (T8) lets the autopilot take over late — 80% of late-round picks were auto/assistant. Round 6+ is \"late\" in this mini-league. Watch the tag flip and the K/DST timing flags fire from D.",
+    steps: [
+      { label: "Advance to pick 60 (end of round 5)", run: () => advanceTo(60),
+        note: "Through round 5 Robin projects like a normal RB-first manager — no autopilot signal yet (round < 6)." },
+      { label: "Advance to pick 68 (Robin on the clock, round 6)", run: () => advanceTo(68),
+        note: "Round 6 \u2265 late cutoff: tag flips to \"On autopilot\" (80% \u2265 50% threshold). Timing flags should show DST due (~7.2) and K due (~7.5) if Robin hasn't taken them." },
+      { label: "Advance to pick 80 (Robin's round-7 pick)", run: () => advanceTo(80),
+        note: "Watch Robin fill DST/K near their historical rounds — the timing flags should resolve once drafted. Does the D signal feel too dominant here, or right?" },
+    ],
+  },
+  {
+    id: "unknown", name: "5 \u00b7 Unknown manager",
+    intro: "T10 has no A/B/D history at all. Everything must fall back to needs + board ADP with low confidence. This is the degenerate case every prediction needs to survive.",
+    steps: [
+      { label: "Advance 9 picks (T10 on the clock at pick 10)", run: () => advanceTo(10),
+        note: "Tag \"Unknown\", confidence LOW, reasons 'No A/B/D history'. Projection is pure needs — RB at the top of the tie-break order. No likely-players reach window, no watch list." },
+      { label: "Advance 1 pick — T10 picks", run: () => advanceTo(11),
+        note: "T10 takes the top-ADP available RB. Compare with Casey (scenario 3): same board, different manager, completely different pick. That contrast is the whole point of per-opponent prediction." },
+    ],
+  },
+  {
+    id: "scarcity", name: "6 \u00b7 Scarcity (TE drain)",
+    intro: "As a position drains off the board, the projection must react: 'only N left' adds a small grab-it-now bonus; when it hits zero, a penalty pushes the projection off the empty position entirely.",
+    steps: [
+      { label: "Advance to pick 72 (end of round 6)", run: () => advanceTo(72),
+        note: "Check the 'Left on board' strip in the clock card — TE is draining as teams fill their required slots. Watch the projected-position reasons for the 'only N left' bonus." },
+      { label: "Advance 6 picks (picks 73\u201378)", run: () => advanceTo(78),
+        note: "If TE availability is down to 1\u20132, the projection reasons should show 'only N left' and any team with a TE need gets the +1 grab-it-now bump. If it's already gone, you'll see the empty-board penalty instead." },
+      { label: "Advance to pick 90 (round 8)", run: () => advanceTo(90),
+        note: "By now the board should be near-empty at TE (or K/DST). The empty-position penalty (\u22124) should keep the projection off positions that are gone. Does the flip feel right?" },
+    ],
+  },
+]
+
+function renderScenarios() {
+  document.getElementById("tabs").innerHTML = SCENARIOS.map(s =>
+    "<button class='tab" + (state.scenarioId === s.id ? " active" : "") + "' data-sc='" + s.id + "'>" + s.name + "</button>").join("")
+  const sc = SCENARIOS.find(s => s.id === state.scenarioId)
+  const body = document.getElementById("scenarioBody")
+  if (!sc) {
+    body.innerHTML = "<p class='small'>Pick a walkthrough, or just drive the free-play buttons. Every scenario resets the draft first.</p>"
+  } else {
+    let html = "<p class='q'>" + sc.intro + "</p>"
+    sc.steps.forEach((st, i) => {
+      const done = !!state.doneSteps[sc.id + ":" + i]
+      html += "<div class='step'><button data-scstep='" + sc.id + ":" + i + "' " + (done ? "disabled" : "") + ">" +
+        st.label + "</button>" + (done ? "<div class='note'>" + st.note + "</div>" : "") + "</div>"
+    })
+    body.innerHTML = html
+  }
+  for (const b of document.querySelectorAll("[data-sc]")) {
+    b.onclick = () => {
+      state.scenarioId = b.dataset.sc
+      state.doneSteps = {}
+      resetDraft()
+      state.lastAction = "Walkthrough \u201c" + SCENARIOS.find(s => s.id === state.scenarioId).name + "\u201d started — draft reset"
+      render()
+    }
+  }
+  for (const b of document.querySelectorAll("[data-scstep]")) {
+    b.onclick = () => {
+      const [sid, idx] = b.dataset.scstep.split(":")
+      const st = SCENARIOS.find(s => s.id === sid).steps[Number(idx)]
+      st.run()
+      state.doneSteps[sid + ":" + idx] = true
+      afterAction()
+    }
+  }
+}
+
+function renderBanner() {
+  document.getElementById("banner").textContent = state.lastAction
+}
+
+function render() {
+  renderBanner()
+  renderClock()
+  renderTeams()
+  renderBoard()
+  renderLog()
+  renderControls()
+  renderScenarios()
+  document.getElementById("habitVal").textContent = state.habitWeight
+}
+
+function afterAction() {
+  render()
+}
+
+/* slider */
+document.getElementById("habit").addEventListener("input", e => {
+  state.habitWeight = Number(e.target.value)
+  state.lastAction = "Habit weight set to " + state.habitWeight + " — every projection re-ranked"
+  render()
+})
+
+render()
+</script>
+</body>
+</html>

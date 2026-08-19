@@ -23,6 +23,11 @@ const TABS: { id: DashboardTab; label: string; desc: string }[] = [
     desc: "Live positional counts and short rosters by real team name",
   },
   {
+    id: "predictions",
+    label: "🔮 Predictions",
+    desc: "Live opponent strategy tags, projected next picks, and likely players",
+  },
+  {
     id: "hub",
     label: "🏟️ League Hub",
     desc: "Identity, draft order, settings snapshot, manager scouting cards",

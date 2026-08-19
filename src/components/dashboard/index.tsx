@@ -9,6 +9,7 @@ import { CheatSheet } from "./_components/cheat-sheet"
 import { RosterOptimizer } from "./_components/roster-optimizer"
 import { OpponentSnap } from "./_components/opponent-snap"
 import { LeagueHub } from "./_components/league-hub"
+import { PredictionsPanel } from "./_components/predictions-panel"
 import s from "./style.module.css"
 
 export function Dashboard() {
@@ -142,6 +143,23 @@ export function Dashboard() {
                   targetTeamId={state.targetTeamId}
                   teams={state.teams}
                   getTeamRosterList={state.getTeamRosterList}
+                />
+              )}
+
+              {state.activeTab === "predictions" && (
+                <PredictionsPanel
+                  inputs={{
+                    teams: state.teams,
+                    leagueTeams: state.leagueTeams,
+                    settingsSnapshot: state.settingsSnapshot,
+                    playerPool: state.playerPool,
+                    draftedPicks: state.draftedPicks,
+                    profilesByManagerId: state.profilesByManagerId,
+                    habitWeight: state.habitWeight,
+                  }}
+                  targetTeamId={state.targetTeamId}
+                  habitWeight={state.habitWeight}
+                  onHabitWeightChange={state.updateHabitWeight}
                 />
               )}
             </>

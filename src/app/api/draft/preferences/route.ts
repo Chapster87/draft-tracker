@@ -13,10 +13,13 @@ const PREFERENCES_PATH = path.join(process.cwd(), "user-draft-preferences.json")
 /** True user prefs only — league scoring/size come from ESPN; player overlays in espn-player-pool.json */
 interface PreferencesData {
   strategy: string
+  /** Habit-vs-need weight for the opponent prediction model (0-8). */
+  habitWeight?: number
 }
 
 const DEFAULT_PREFS: PreferencesData = {
-  strategy: "BPA",
+  strategy: "ADP",
+  habitWeight: 3,
 }
 
 async function readPreferences(): Promise<PreferencesData> {
@@ -25,6 +28,7 @@ async function readPreferences(): Promise<PreferencesData> {
     const parsed = JSON.parse(data) as Partial<PreferencesData>
     return {
       strategy: parsed.strategy ?? DEFAULT_PREFS.strategy,
+      habitWeight: parsed.habitWeight ?? DEFAULT_PREFS.habitWeight,
     }
   } catch {
     await writePreferences(DEFAULT_PREFS)
@@ -64,6 +68,10 @@ export async function POST(request: Request) {
     const updated: PreferencesData = {
       strategy:
         incoming.strategy !== undefined ? incoming.strategy : current.strategy,
+      habitWeight:
+        incoming.habitWeight !== undefined
+          ? incoming.habitWeight
+          : current.habitWeight,
     }
 
     await writePreferences(updated)

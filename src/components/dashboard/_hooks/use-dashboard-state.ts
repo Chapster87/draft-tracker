@@ -8,6 +8,7 @@ import {
   evaluatePlayers,
 } from "../../../data/recommendation-engine"
 import { computeYouCentricBias } from "../../../data/recommendation-bias"
+import { DEFAULT_HABIT_WEIGHT } from "../../../data/opponent-prediction"
 import type { ManagerTendencyProfile } from "../../../data/tendencies"
 import type {
   LeagueTeam,
@@ -16,7 +17,7 @@ import type {
 import { useSeat } from "../../seat-context"
 
 export type DashboardTab =
-  "board" | "cheatSheet" | "optimizer" | "opponents" | "hub"
+  "board" | "cheatSheet" | "optimizer" | "opponents" | "predictions" | "hub"
 
 export type PlayersLoadState = "loading" | "live" | "empty" | "error"
 
@@ -24,7 +25,8 @@ export type PlayerRecommendation = ReturnType<typeof evaluatePlayers>[number]
 
 export function useDashboardState() {
   const { setTargetTeamId: publishSeat } = useSeat()
-  const [strategy, setStrategy] = useState<StrategyKey>("BPA")
+  const [strategy, setStrategy] = useState<StrategyKey>("ADP")
+  const [habitWeight, setHabitWeight] = useState(DEFAULT_HABIT_WEIGHT)
   // League scoring/size are ESPN source-of-truth (not user preferences)
   const [isPpr, setIsPpr] = useState(false)
   const [receptionPoints, setReceptionPoints] = useState(0)
@@ -181,6 +183,8 @@ export function useDashboardState() {
       .then((res) => res.json())
       .then((data) => {
         if (data.strategy) setStrategy(data.strategy as StrategyKey)
+        if (typeof data.habitWeight === "number")
+          setHabitWeight(data.habitWeight)
         if (data.watchlist) setWatchlist(data.watchlist)
         if (data.customSituations) setCustomSituations(data.customSituations)
       })
@@ -211,6 +215,7 @@ export function useDashboardState() {
   const updatePreference = async (
     fields: Partial<{
       strategy: StrategyKey
+      habitWeight: number
       watchlist: number[]
       customSituations: Record<
         number,
@@ -220,6 +225,7 @@ export function useDashboardState() {
   ) => {
     try {
       if (fields.strategy !== undefined) setStrategy(fields.strategy)
+      if (fields.habitWeight !== undefined) setHabitWeight(fields.habitWeight)
       if (fields.watchlist !== undefined) setWatchlist(fields.watchlist)
       if (fields.customSituations !== undefined)
         setCustomSituations(fields.customSituations)
@@ -327,6 +333,9 @@ export function useDashboardState() {
 
   return {
     strategy,
+    habitWeight,
+    updateHabitWeight: (next: number) =>
+      updatePreference({ habitWeight: next }),
     isPpr,
     receptionPoints,
     numTeams,
@@ -346,6 +355,8 @@ export function useDashboardState() {
     setEditNotes,
     selectedPlayerName,
     draftedIds,
+    draftedPicks,
+    profilesByManagerId,
     recommendations,
     teamRoster,
     playerPool,
