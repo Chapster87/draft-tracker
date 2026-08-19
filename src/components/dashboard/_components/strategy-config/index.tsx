@@ -3,6 +3,7 @@ import s from "./style.module.css"
 
 const STRATEGIES: { key: StrategyKey; name: string }[] = [
   { key: "BPA", name: "Best Player Available (BPA)" },
+  { key: "ADP", name: "ADP Ranking" },
   { key: "SCARCITY", name: "Positional Scarcity" },
   { key: "SOS", name: "Strength of Schedule" },
   { key: "HERO_RB", name: "Hero RB" },

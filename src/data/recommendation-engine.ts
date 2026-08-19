@@ -543,7 +543,7 @@ export const MOCK_PLAYERS: Player[] = [
 ]
 
 export type StrategyKey =
-  "BPA" | "SCARCITY" | "SOS" | "HERO_RB" | "ZERO_RB" | "HERO_WR"
+  "BPA" | "ADP" | "SCARCITY" | "SOS" | "HERO_RB" | "ZERO_RB" | "HERO_WR"
 
 export function getStrategyWeight(
   strategy: StrategyKey,
@@ -843,6 +843,11 @@ export function evaluatePlayers(
         // Best Player Available and custom strategic plans adjust by needs, situations, and strategy weightings
         score =
           score * needMultiplier * situationMultiplier * strategyMultiplier
+      } else if (strategy === "ADP") {
+        // Pure board order: rank by ADP only — ignore needs, situations, and
+        // strategy weights. Higher score = earlier board position.
+        score = 1000 - Math.round(player.adp * 100)
+        reasonParts = [`ADP ranking: board ADP ${player.adp}`]
       } else if (strategy === "SCARCITY") {
         // Positional Scarcity factors in how many players of this quality are left in that position.
         const tierPlayersLeft = availablePlayers.filter(
